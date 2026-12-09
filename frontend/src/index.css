@@ -109,18 +109,28 @@
   /* Display typography - Plus Jakarta Sans for headlines */
   h1, h2, h3, h4, h5, h6, .font-display {
     font-family: "Plus Jakarta Sans", "IBM Plex Sans", system-ui, sans-serif;
-    letter-spacing: -0.02em;
-    font-weight: 700;
-    line-height: 1.15;
+    letter-spacing: -0.022em;
+    font-weight: 600;
+    line-height: 1.12;
     color: var(--text-primary);
   }
 
-  h1 { font-size: var(--text-5xl); line-height: 1.08; }
-  h2 { font-size: var(--text-4xl); line-height: 1.1; }
-  h3 { font-size: var(--text-3xl); line-height: 1.15; }
-  h4 { font-size: var(--text-2xl); line-height: 1.2; }
-  h5 { font-size: var(--text-xl); line-height: 1.25; }
-  h6 { font-size: var(--text-lg); line-height: 1.3; }
+  h1 { font-size: var(--text-5xl); line-height: 1.06; font-weight: 600; letter-spacing: -0.035em; }
+  h2 { font-size: var(--text-4xl); line-height: 1.08; font-weight: 600; letter-spacing: -0.032em; }
+  h3 { font-size: var(--text-3xl); line-height: 1.15; letter-spacing: -0.026em; }
+  h4 { font-size: var(--text-2xl); line-height: 1.2; letter-spacing: -0.022em; }
+  h5 { font-size: var(--text-xl); line-height: 1.25; letter-spacing: -0.016em; }
+  h6 { font-size: var(--text-lg); line-height: 1.3; letter-spacing: -0.012em; }
+
+  /* Two-weight headline contrast — bolder lead + softer follow-up */
+  .headline-muted {
+    font-weight: 300;
+    color: var(--text-secondary);
+  }
+  .headline-strong {
+    font-weight: 600;
+    color: var(--text-primary);
+  }
 
   @media (min-width: 640px) {
     h1 { font-size: var(--text-6xl); }
@@ -442,6 +452,125 @@
     border-top: 1px solid var(--border-default);
     border-bottom: 1px solid var(--border-default);
   }
+
+  /* ------------------------------------------------------------------
+     Framed shell: ambient sky gradient + rounded off-white canvas
+     ------------------------------------------------------------------ */
+  .app-ambient {
+    background-color: #e7f0f8;
+    background-image:
+      radial-gradient(55% 55% at 3% 2%, rgba(150, 221, 241, 0.95), transparent 72%),
+      radial-gradient(45% 50% at 99% 5%, rgba(158, 205, 250, 0.85), transparent 68%),
+      radial-gradient(58% 85% at 107% 50%, rgba(38, 100, 224, 0.5), transparent 60%),
+      radial-gradient(80% 70% at 38% 112%, rgba(176, 213, 246, 0.75), transparent 72%);
+  }
+
+  .app-canvas {
+    background: #f4f6f9;
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    border-radius: 28px;
+    box-shadow:
+      0 50px 100px -45px rgba(20, 48, 100, 0.45),
+      0 10px 30px -18px rgba(20, 48, 100, 0.16);
+  }
+
+  /* Frosted floating insight card (hero overlays) */
+  .float-card {
+    background: rgba(255, 255, 255, 0.94);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    border-radius: 18px;
+    box-shadow:
+      0 22px 45px -20px rgba(20, 48, 100, 0.4),
+      0 2px 6px rgba(20, 48, 100, 0.06);
+    backdrop-filter: blur(12px);
+  }
+
+  /* Capability cards — varied surfaces (light / dark / gradient) */
+  .cap-card {
+    border-radius: 22px;
+    padding: 26px;
+    background: #ffffff;
+    border: 1px solid var(--border-default);
+    box-shadow: var(--shadow-1);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  }
+  .cap-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 24px 50px -24px rgba(20, 48, 100, 0.42);
+  }
+  .cap-card-dark {
+    background: #0a0d14;
+    border-color: #0a0d14;
+    color: #eaf1fb;
+  }
+  .cap-card-dark:hover {
+    box-shadow: 0 24px 50px -22px rgba(10, 13, 20, 0.6);
+  }
+  .cap-card-ink {
+    background: linear-gradient(158deg, #111a2b 0%, #0a0d14 62%, #101d38 100%);
+    border-color: #16203a;
+    color: #eaf1fb;
+  }
+  .cap-card-ink:hover {
+    box-shadow: 0 24px 50px -22px rgba(10, 13, 20, 0.62);
+  }
+  .cap-card-soft {
+    background: linear-gradient(155deg, #f2f8fd 0%, #e7f1fb 55%, #dceef4 100%);
+    border-color: #cfe6f3;
+    color: var(--text-primary);
+  }
+  .cap-card-soft:hover {
+    box-shadow: 0 24px 50px -24px rgba(34, 94, 160, 0.35);
+  }
+  .cap-card-accent {
+    background: linear-gradient(150deg, #1e40af 0%, #2563eb 52%, #0d9488 118%);
+    border-color: transparent;
+    color: #ffffff;
+  }
+  .cap-card-accent:hover {
+    box-shadow: 0 24px 50px -22px rgba(30, 64, 175, 0.6);
+  }
+  .cap-muted { color: var(--text-secondary); }
+  .cap-card-dark .cap-muted,
+  .cap-card-ink .cap-muted { color: #9db0c9; }
+  .cap-card-soft .cap-muted { color: #4a6b8a; }
+  .cap-card-accent .cap-muted { color: rgba(255, 255, 255, 0.82); }
+
+  /* Pill primary CTA with trailing arrow disc */
+  .cta-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 7px 7px 7px 22px;
+    border-radius: 9999px;
+    background: #ffffff;
+    border: 1px solid var(--border-default);
+    box-shadow: 0 14px 30px -16px rgba(20, 48, 100, 0.45);
+    font-family: "Plus Jakarta Sans", "IBM Plex Sans", system-ui, sans-serif;
+    font-size: var(--text-base);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  }
+  .cta-pill:hover {
+    transform: translateY(-1px);
+    border-color: var(--color-primary-border);
+    box-shadow: 0 18px 38px -16px rgba(20, 48, 100, 0.5);
+  }
+  .cta-pill:active { transform: scale(0.98); }
+  .cta-disc {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 9999px;
+    background: var(--color-primary);
+    color: #ffffff;
+    transition: background-color 0.2s ease;
+  }
+  .cta-pill:hover .cta-disc { background: var(--color-primary-hover); }
 
   /* Layout utilities */
   .container {

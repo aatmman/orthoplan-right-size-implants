@@ -309,14 +309,14 @@ export const SimulatorView: React.FC<Props> = ({
               presentationMode ? "h-[min(78vh,900px)]" : "h-[520px]"
             }`}
           >
-            <div className="absolute top-2 left-2 z-10 flex items-center gap-1.5 rounded-md border border-line bg-surface/90 px-3 py-1.5 text-xs font-medium text-secondary backdrop-blur-sm">
+            <div className="absolute top-2 left-2 z-10 flex items-center gap-1.5 rounded-md border border-white/10 bg-[#0E1520]/85 px-3 py-1.5 text-xs font-medium text-slate-300 backdrop-blur-sm">
               Drag to orbit · Scroll to zoom
             </div>
             {presentationMode && (
               <button
                 type="button"
                 onClick={() => setInspectorOpen((v) => !v)}
-                className="absolute top-2 right-2 z-20 inline-flex items-center gap-2 rounded-md border border-line bg-surface/95 px-3.5 py-2 text-sm font-semibold text-ink shadow-md backdrop-blur-sm transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                className="absolute top-2 right-2 z-20 inline-flex items-center gap-2 rounded-md border border-white/15 bg-[#0E1520]/90 px-3.5 py-2 text-sm font-semibold text-slate-200 shadow-md backdrop-blur-sm transition-colors hover:bg-[#17202E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               >
                 <SlidersHorizontal className="h-4 w-4" />
                 {inspectorOpen ? "Hide controls" : "Controls"}

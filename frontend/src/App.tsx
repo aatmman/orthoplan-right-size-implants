@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  Activity,
   Bot,
   Box,
   Check,
@@ -460,37 +459,33 @@ export function App() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-app text-primary">
+    <div className="app-ambient min-h-screen p-3 sm:p-5 lg:p-7">
+      <div className="app-canvas mx-auto flex min-h-[calc(100dvh-1.5rem)] max-w-[1560px] flex-col sm:min-h-[calc(100dvh-2.5rem)] lg:min-h-[calc(100dvh-3.5rem)]">
       {/* Unified Light Clinical Header */}
-      <header className="sticky top-0 z-30 border-b border-border-default bg-surface/95 backdrop-blur-xl">
-        <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6">
+      <header className="sticky top-0 z-40 border-b border-black/[0.05] bg-[#f4f6f9]/85 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
           <button
             type="button"
             onClick={() => navigateToTab("landing")}
             className="flex items-center gap-3 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 hover:bg-hover p-1"
             aria-label="OrthoPlan Home"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary text-white shadow-sm">
-              <Activity className="h-4 w-4" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-white">
+              <svg viewBox="0 0 32 32" className="h-[18px] w-[18px]" fill="none" aria-hidden="true">
+                <path d="M11.2 5.6a11 11 0 0 0 0 20.8" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+                <circle cx="20.6" cy="16" r="5.2" stroke="currentColor" strokeWidth="2.6" />
+              </svg>
             </div>
-            <div className="flex items-center gap-2.5">
-              <span className="font-display text-lg font-bold tracking-tight text-primary">
-                OrthoPlan
-              </span>
-              <span className="hidden rounded-md px-2 py-1 font-mono text-xs font-bold uppercase tracking-wider sm:inline bg-primary-soft text-primary">
-                3D AI
-              </span>
-            </div>
+            <span className="font-display text-lg font-semibold tracking-[-0.02em] text-primary">
+              OrthoPlan
+            </span>
           </button>
 
           {activeTab === "landing" ? (
-            <div className="flex items-center gap-6">
+            <div className="flex items-center gap-5">
               <nav className="hidden items-center gap-6 text-sm font-medium text-secondary md:flex" aria-label="Main navigation">
                 <a href="#impact" className="transition-colors hover:text-primary">
                   Impact
-                </a>
-                <a href="#problem" className="transition-colors hover:text-primary">
-                  Why OrthoPlan
                 </a>
                 <a href="#workflow" className="transition-colors hover:text-primary">
                   Workflow
@@ -509,9 +504,9 @@ export function App() {
               <button
                 type="button"
                 onClick={() => navigateToTab("case")}
-                className="btn btn-primary"
+                className="inline-flex items-center gap-1.5 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-white shadow-[0_8px_20px_-10px_rgba(30,64,175,0.7)] transition-colors hover:bg-primary-hover"
               >
-                <span>Open Clinical Workstation</span>
+                <span>Open Workstation</span>
                 <ChevronRight className="h-4 w-4" />
               </button>
             </div>
@@ -702,6 +697,7 @@ export function App() {
                 prediction={prediction}
                 simulation={simulation}
                 kitRec={kitRec}
+                catalog={catalog}
                 onStartWorkflow={(tab) => navigateToTab(tab)}
               />
             )}
@@ -804,6 +800,7 @@ export function App() {
       />
 
       <OnboardingTour open={onboardingOpen} onClose={dismissOnboarding} />
+      </div>
     </div>
   );
 }

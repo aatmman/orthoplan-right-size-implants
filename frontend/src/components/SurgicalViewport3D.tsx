@@ -348,10 +348,10 @@ const SceneContent: React.FC<Props> = ({
         args={[320, 320]}
         cellSize={20}
         cellThickness={0.5}
-        cellColor="#E2E8F0"
+        cellColor="#1E2A3A"
         sectionSize={100}
         sectionThickness={0.9}
-        sectionColor="#CBD5E1"
+        sectionColor="#33455A"
         fadeDistance={420}
       />
 
@@ -450,7 +450,7 @@ const SceneContent: React.FC<Props> = ({
                   className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold shadow-sm transition-all ${
                     activeHighlight === "stem"
                       ? "border-primary bg-primary text-white"
-                      : "border-line bg-surface/95 text-ink hover:border-primary"
+                      : "border-white/20 bg-[#0E1520]/90 text-slate-100 hover:border-primary"
                   }`}
                 >
                   3 · Stem
@@ -496,7 +496,7 @@ const SceneContent: React.FC<Props> = ({
                     className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold shadow-sm transition-all ${
                       activeHighlight === "neck"
                         ? "border-primary bg-primary text-white"
-                        : "border-line bg-surface/95 text-ink hover:border-primary"
+                        : "border-white/20 bg-[#0E1520]/90 text-slate-100 hover:border-primary"
                     }`}
                   >
                     2 · Neck
@@ -543,7 +543,7 @@ const SceneContent: React.FC<Props> = ({
                     className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold shadow-sm transition-all ${
                       activeHighlight === "head"
                         ? "border-primary bg-primary text-white"
-                        : "border-line bg-surface/95 text-ink hover:border-primary"
+                        : "border-white/20 bg-[#0E1520]/90 text-slate-100 hover:border-primary"
                     }`}
                   >
                     1 · Head
@@ -656,7 +656,7 @@ const SceneContent: React.FC<Props> = ({
                 className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold shadow-sm transition-all ${
                   activeHighlight === "osteotomy"
                     ? "border-primary bg-primary text-white"
-                    : "border-line bg-surface/95 text-ink hover:border-primary"
+                    : "border-white/20 bg-[#0E1520]/90 text-slate-100 hover:border-primary"
                 }`}
               >
                 5 · Osteotomy plane
@@ -694,13 +694,13 @@ const SceneContent: React.FC<Props> = ({
             lineWidth={2}
           />
           <Html position={[headPos[0], headPos[1], headPos[2] + measurements.head_diameter_mm / 2 + 13]} center>
-            <div className="whitespace-nowrap rounded-md border border-primary/30 bg-surface/95 px-2 py-0.5 font-mono text-xs font-semibold text-primary shadow-sm">
+            <div className="whitespace-nowrap rounded-md border border-primary/40 bg-[#0E1520]/90 px-2 py-0.5 font-mono text-xs font-semibold text-blue-300 shadow-sm">
               Head Ø {measurements.head_diameter_mm.toFixed(1)} mm
             </div>
           </Html>
           {catalogRow && (
             <Html position={[neckJunc[0] + 20, neckJunc[1], neckJunc[2] - catalogRow.stem_length_mm * 0.45]} center>
-              <div className="whitespace-nowrap rounded-md border border-accent/30 bg-surface/95 px-2 py-0.5 font-mono text-xs font-semibold text-accent shadow-sm">
+              <div className="whitespace-nowrap rounded-md border border-accent/40 bg-[#0E1520]/90 px-2 py-0.5 font-mono text-xs font-semibold text-teal-300 shadow-sm">
                 Stem {catalogRow.stem_length_mm} mm · Canal {catalogRow.canal_width_mm} mm
               </div>
             </Html>
@@ -715,7 +715,12 @@ const SceneContent: React.FC<Props> = ({
 
 export const SurgicalViewport3D: React.FC<Props> = (props) => {
   return (
-    <div className="relative h-full w-full overflow-hidden rounded-card border border-line bg-gradient-to-b from-[#FFFFFF] via-[#F6F8FB] to-[#E9EEF5] shadow-card">
+    <div className="relative h-full w-full overflow-hidden rounded-card border border-line/80 bg-[#0B0F17] shadow-card">
+      {/* Deep clinical viewport backdrop */}
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{ background: "radial-gradient(115% 90% at 50% 4%, #17202E 0%, #0C121C 55%, #05070C 100%)" }}
+      />
       <Canvas
         camera={{ position: [150, -185, 98], fov: 42, near: 1, far: 1500, up: [0, 0, 1] }}
         dpr={[1, 2]}
@@ -727,7 +732,7 @@ export const SurgicalViewport3D: React.FC<Props> = (props) => {
 
       {/* Bottom Legend & Clearance Heatmap Scale */}
       <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-3 rounded-lg border border-line bg-surface/90 px-3 py-1.5 text-xs font-medium text-ink-secondary backdrop-blur">
+        <div className="flex flex-wrap gap-3 rounded-lg border border-white/10 bg-[#0E1520]/85 px-3 py-1.5 text-xs font-medium text-slate-300 backdrop-blur">
           <span className="flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full bg-[#EAE3D2] ring-1 ring-line-strong" /> Femur cortex
           </span>
@@ -740,8 +745,8 @@ export const SurgicalViewport3D: React.FC<Props> = (props) => {
         </div>
 
         {props.showClearanceHeatmap && (
-          <div className="flex items-center gap-2 rounded-lg border border-line bg-surface/95 px-3 py-1.5 text-xs font-medium text-ink shadow-sm backdrop-blur">
-            <span className="text-ink-secondary">Clearance:</span>
+          <div className="flex items-center gap-2 rounded-lg border border-white/10 bg-[#0E1520]/90 px-3 py-1.5 text-xs font-medium text-slate-200 shadow-sm backdrop-blur">
+            <span className="text-slate-400">Clearance:</span>
             <span className="flex items-center gap-1 text-danger">
               <span className="h-2.5 w-2.5 rounded-full bg-danger" /> &lt;0 mm
             </span>
