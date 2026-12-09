@@ -95,10 +95,10 @@ export const KitTrackingView: React.FC<Props> = ({
   return (
     <div className="space-y-5">
       {/* Header with Hospital Selector */}
-      <Card className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between bg-gradient-to-br from-surface via-surface to-primary-soft/30 border-primary/20 shadow-card-hover">
+      <Card className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary-soft text-primary">
+            <div className="tile h-8 w-8">
               <PackageCheck className="h-4 w-4" />
             </div>
             <h2 className="text-base font-semibold text-ink">Hospital kit optimization & traceability</h2>
@@ -159,10 +159,10 @@ export const KitTrackingView: React.FC<Props> = ({
 
           <div className="grid gap-5 lg:grid-cols-12">
             {/* Coverage & Operational Reduction Chart - Enhanced */}
-            <Card className="lg:col-span-7 bg-gradient-to-br from-surface via-surface to-accent-soft/30 border-accent/20">
+            <Card className="lg:col-span-7">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                  <div className="tile tile-accent h-8 w-8">
                     <TrendingDown className="h-4 w-4" />
                   </div>
                   <div>
@@ -234,9 +234,9 @@ export const KitTrackingView: React.FC<Props> = ({
             </Card>
 
             {/* Sterile Tray QR Traceability Tag - Enhanced */}
-            <Card className="lg:col-span-5 bg-gradient-to-br from-surface via-surface to-blue-50/30 border-blue-100 shadow-card-hover">
+            <Card className="lg:col-span-5">
               <div className="mb-3 flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-100 text-blue-600">
+                <div className="tile h-8 w-8">
                   <QrCode className="h-4 w-4" />
                 </div>
                 <h3 className="text-base font-semibold text-ink">Sterile tray QR traceability tag</h3>
@@ -249,7 +249,7 @@ export const KitTrackingView: React.FC<Props> = ({
                       alt="Hospital Kit QR Code"
                       className="h-40 w-40 rounded-lg border border-line bg-white p-1.5 shadow-sm"
                     />
-                    <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 flex items-center gap-1 rounded-full bg-white/95 px-2 py-1 text-xs font-mono font-medium text-ink-secondary shadow-sm backdrop-blur">
+                    <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 flex items-center gap-1 rounded-md border border-line bg-surface px-2 py-1 text-xs font-mono font-medium text-ink-secondary shadow-sm">
                       <ShieldCheck className="h-2.5 w-2.5 text-accent" />
                       <span>Verified</span>
                     </div>
@@ -273,11 +273,11 @@ export const KitTrackingView: React.FC<Props> = ({
       )}
 
       {/* Event Logger & Closed-Loop Re-run - Enhanced */}
-      <Card className="bg-gradient-to-br from-surface via-surface to-emerald-50/30 border-emerald-200 shadow-card-hover">
+      <Card className="shadow-card-hover">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600">
+              <div className="tile h-8 w-8">
                 <Database className="h-4 w-4" />
               </div>
               <h3 className="text-base font-semibold text-ink">Implant event ledger</h3>
@@ -370,7 +370,7 @@ export const KitTrackingView: React.FC<Props> = ({
           <button
             type="submit"
             disabled={submitting}
-            className="rounded-lg bg-gradient-to-r from-accent to-teal-500 px-4 py-2.5 text-sm font-semibold text-white hover:from-teal-500 hover:to-accent shadow-sm disabled:opacity-50"
+            className="btn btn-primary"
           >
             {submitting ? "Logging..." : "Log event"}
           </button>

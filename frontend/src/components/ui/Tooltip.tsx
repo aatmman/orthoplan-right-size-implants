@@ -21,9 +21,7 @@ export const Tooltip: React.FC<TooltipProps> = ({ content, children, position = 
       {open && (
         <span
           role="tooltip"
-          className={`pointer-events-none absolute left-1/2 z-50 w-60 -translate-x-1/2 rounded-lg border border-line bg-ink px-3 py-2 text-xs font-normal leading-relaxed text-white shadow-elevated ${
-            position === "top" ? "bottom-full mb-2" : "top-full mt-2"
-          }`}
+          className={`pointer-events-none absolute left-1/2 z-50 w-60 -translate-x-1/2 rounded-lg border border-border-default bg-primary px-3 py-2 text-xs font-normal leading-relaxed text-white shadow-lg ${position === "top" ? "bottom-full mb-2" : "top-full mt-2"}`}
         >
           {content}
         </span>

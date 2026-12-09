@@ -53,7 +53,7 @@ export const RecommendationHero: React.FC<Props> = ({
   };
 
   return (
-    <Card className="border-primary/25 bg-gradient-to-br from-surface via-surface to-primary-soft/45 shadow-card-hover">
+    <Card className="border-primary/20 shadow-card-hover">
       <div className="grid gap-6 lg:grid-cols-12 lg:items-center">
         {/* Left: Primary Recommendation + Confidence Ring */}
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center lg:col-span-7">

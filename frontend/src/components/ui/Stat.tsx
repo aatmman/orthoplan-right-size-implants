@@ -14,7 +14,7 @@ export interface StatProps {
 }
 
 const TONE_MAP: Record<NonNullable<StatProps["tone"]>, string> = {
-  default: "text-ink",
+  default: "text-primary",
   primary: "text-primary",
   accent: "text-accent",
   success: "text-success",
@@ -34,10 +34,10 @@ export const Stat: React.FC<StatProps> = ({
 }) => {
   return (
     <div
-      className={`group rounded-card border border-line/90 bg-surface p-4 sm:p-5 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-card-hover ${className}`}
+      className={`card-interactive p-4 sm:p-5 ${className}`}
     >
       <div className="flex items-start justify-between gap-2">
-        <span className="text-xs font-semibold uppercase tracking-wider text-ink-secondary">{label}</span>
+        <span className="text-xs font-semibold uppercase tracking-wider text-secondary">{label}</span>
         <div className="flex items-center gap-1">
           {icon}
           {tooltip && (
@@ -45,7 +45,7 @@ export const Stat: React.FC<StatProps> = ({
               <button
                 type="button"
                 aria-label={`More info about ${label}`}
-                className="inline-flex h-5 w-5 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-subtle hover:text-ink-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                className="inline-flex h-5 w-5 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               >
                 <Info className="h-3.5 w-3.5" />
               </button>
@@ -57,9 +57,9 @@ export const Stat: React.FC<StatProps> = ({
         className={`mt-2 flex items-baseline gap-1.5 font-mono text-3xl font-bold tracking-tight tabular-nums ${TONE_MAP[tone]}`}
       >
         <span>{value}</span>
-        {unit && <span className="text-sm font-medium text-ink-muted">{unit}</span>}
+        {unit && <span className="text-sm font-medium text-muted">{unit}</span>}
       </div>
-      {helper && <div className="mt-1.5 text-sm leading-relaxed text-ink-secondary">{helper}</div>}
+      {helper && <div className="mt-1.5 text-sm leading-relaxed text-secondary">{helper}</div>}
     </div>
   );
 };

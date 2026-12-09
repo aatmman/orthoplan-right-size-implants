@@ -52,15 +52,15 @@ export default {
         '6xl': ['3.875rem', { lineHeight: '1.05', letterSpacing: '-0.04em' }],
       },
       borderRadius: {
-        card: "16px",
-        'card-sm': "12px",
+        card: "10px",
+        'card-sm': "8px",
       },
       boxShadow: {
-        card: "0 1px 3px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.02)",
-        "card-hover": "0 12px 32px -8px rgba(15, 23, 42, 0.1), 0 4px 12px -4px rgba(15, 23, 42, 0.06)",
-        elevated: "0 25px 50px -12px rgba(15, 23, 42, 0.15), 0 8px 16px -4px rgba(15, 23, 42, 0.08)",
-        glow: "0 0 40px -6px rgba(37, 99, 235, 0.3)",
-        'glow-teal': "0 0 40px -6px rgba(13, 148, 136, 0.3)",
+        card: "0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.03)",
+        "card-hover": "0 8px 24px -12px rgba(15, 23, 42, 0.14), 0 2px 6px -2px rgba(15, 23, 42, 0.05)",
+        elevated: "0 16px 40px -16px rgba(15, 23, 42, 0.16), 0 4px 10px -4px rgba(15, 23, 42, 0.05)",
+        glow: "0 1px 2px rgba(15, 23, 42, 0.12)",
+        'glow-teal': "0 1px 2px rgba(15, 23, 42, 0.12)",
       },
       spacing: {
         '0': '0',

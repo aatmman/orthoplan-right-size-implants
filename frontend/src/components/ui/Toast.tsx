@@ -13,21 +13,25 @@ export interface ToastContainerProps {
   onDismiss: (id: string) => void;
 }
 
-const TONE_STYLE: Record<NonNullable<ToastItem["tone"]>, { ring: string; icon: React.ReactNode }> = {
+const TONE_STYLE: Record<NonNullable<ToastItem["tone"]>, { ring: string; icon: React.ReactNode; bg: string }> = {
   success: {
-    ring: "border-success/25 bg-surface",
+    ring: "border-success-border",
+    bg: "bg-success-soft",
     icon: <CheckCircle2 className="h-4 w-4 text-success" />,
   },
   info: {
-    ring: "border-primary/25 bg-surface",
+    ring: "border-primary-border",
+    bg: "bg-primary-soft",
     icon: <Info className="h-4 w-4 text-primary" />,
   },
   warning: {
-    ring: "border-warning/25 bg-surface",
+    ring: "border-warning-border",
+    bg: "bg-warning-soft",
     icon: <AlertCircle className="h-4 w-4 text-warning" />,
   },
   danger: {
-    ring: "border-danger/25 bg-surface",
+    ring: "border-danger-border",
+    bg: "bg-danger-soft",
     icon: <AlertCircle className="h-4 w-4 text-danger" />,
   },
 };
@@ -44,18 +48,18 @@ export const ToastContainer: React.FC<ToastContainerProps> = ({ toasts, onDismis
         return (
           <div
             key={t.id}
-            className={`pointer-events-auto flex items-start gap-3 rounded-card border p-3.5 shadow-elevated ${style.ring}`}
+            className={`pointer-events-auto flex items-start gap-3 rounded-xl border p-3.5 shadow-lg ${style.ring} ${style.bg}`}
           >
             <div className="mt-0.5 shrink-0">{style.icon}</div>
             <div className="min-w-0 flex-1">
-              <div className="text-sm font-medium text-ink">{t.title}</div>
-              {t.description && <div className="mt-0.5 text-xs text-ink-secondary">{t.description}</div>}
+              <div className="text-sm font-semibold text-primary">{t.title}</div>
+              {t.description && <div className="mt-0.5 text-xs text-secondary">{t.description}</div>}
             </div>
             <button
               type="button"
               onClick={() => onDismiss(t.id)}
               aria-label="Dismiss notification"
-              className="rounded p-1 text-ink-muted hover:bg-subtle hover:text-ink"
+              className="rounded p-1 text-muted hover:bg-hover hover:text-primary"
             >
               <X className="h-3.5 w-3.5" />
             </button>

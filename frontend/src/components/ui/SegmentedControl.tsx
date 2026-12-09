@@ -27,7 +27,7 @@ export function SegmentedControl<T extends string>({
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className={`inline-flex items-center rounded-xl border border-line bg-subtle p-1 ${className}`}
+      className={`inline-flex items-center rounded-xl border border-border-default bg-subtle p-1 ${className}`}
     >
       {options.map((opt) => {
         const active = opt.value === value;
@@ -42,8 +42,8 @@ export function SegmentedControl<T extends string>({
               size === "sm" ? "px-3 py-1.5 text-sm" : "px-3.5 py-2 text-base"
             } ${
               active
-                ? "bg-surface text-ink shadow-sm"
-                : "text-ink-secondary hover:text-ink"
+                ? "bg-surface text-primary shadow-sm"
+                : "text-secondary hover:text-primary"
             }`}
           >
             {opt.icon}

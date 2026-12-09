@@ -90,7 +90,7 @@ export const ImplantExplainPanel: React.FC<Props> = ({
   const info = content[part];
 
   return (
-    <Card className="border-primary/25 bg-gradient-to-br from-surface via-surface to-primary-soft/30 shadow-card-hover">
+    <Card className="border-primary/20 shadow-card-hover">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Badge tone="primary">

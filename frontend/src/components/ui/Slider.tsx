@@ -35,10 +35,10 @@ export const Slider: React.FC<SliderProps> = ({
   return (
     <div className={`space-y-2 ${className}`}>
       <div className="flex items-center justify-between gap-2">
-        <label htmlFor={id} className="text-sm font-semibold text-ink">
+        <label htmlFor={id} className="text-sm font-semibold text-primary">
           {label}
         </label>
-        <span className="inline-flex items-center rounded-lg border border-primary/20 bg-primary-soft px-2.5 py-1 font-mono text-sm font-bold tabular-nums text-primary">
+        <span className="inline-flex items-center rounded-lg border border-primary-border bg-primary-soft px-2.5 py-1 font-mono text-sm font-bold tabular-nums text-primary">
           {formatted}
           {unit ? ` ${unit}` : ""}
         </span>
@@ -60,7 +60,7 @@ export const Slider: React.FC<SliderProps> = ({
         />
       </div>
 
-      <div className="flex items-center justify-between font-mono text-xs tabular-nums text-ink-muted">
+      <div className="flex items-center justify-between font-mono text-xs tabular-nums text-muted">
         {defaultTicks.map((t, idx) => (
           <span key={idx}>
             {Number.isInteger(t) ? t : t.toFixed(1)}
@@ -69,7 +69,7 @@ export const Slider: React.FC<SliderProps> = ({
         ))}
       </div>
 
-      {helper && <p className="text-sm leading-relaxed text-ink-secondary">{helper}</p>}
+      {helper && <p className="text-sm leading-relaxed text-secondary">{helper}</p>}
     </div>
   );
 };

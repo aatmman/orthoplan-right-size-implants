@@ -146,7 +146,7 @@ export const CommandPalette: React.FC<Props> = ({
         className="w-full max-w-lg overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl animate-in fade-in slide-in-from-top-4 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-2.5 border-b border-line px-4 py-3 bg-gradient-to-r from-surface to-primary-soft/30">
+        <div className="flex items-center gap-2.5 border-b border-line bg-surface px-4 py-3">
           <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary-soft text-primary">
             <Search className="h-4 w-4" />
           </div>

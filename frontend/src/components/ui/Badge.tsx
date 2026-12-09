@@ -10,18 +10,18 @@ export interface BadgeProps {
 }
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
-  neutral: "border-line bg-subtle text-ink-secondary",
-  primary: "border-primary/20 bg-primary-soft text-primary",
-  accent: "border-accent/25 bg-accent-soft text-accent",
-  success: "border-success/25 bg-success-soft text-success",
-  warning: "border-warning/25 bg-warning-soft text-warning",
-  danger: "border-danger/25 bg-danger-soft text-danger",
+  neutral: "badge-neutral",
+  primary: "badge-primary",
+  accent: "badge-accent",
+  success: "badge-success",
+  warning: "badge-warning",
+  danger: "badge-danger",
 };
 
 export const Badge: React.FC<BadgeProps> = ({ tone = "neutral", children, className = "", icon }) => {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold leading-none ${TONE_CLASSES[tone]} ${className}`}
+      className={`inline-flex items-center gap-1.5 ${TONE_CLASSES[tone]} ${className}`}
     >
       {icon}
       {children}
@@ -37,7 +37,7 @@ export interface StatusPillProps {
 }
 
 const DOT_CLASSES: Record<BadgeTone, string> = {
-  neutral: "bg-ink-muted",
+  neutral: "bg-muted",
   primary: "bg-primary",
   accent: "bg-accent",
   success: "bg-success",
@@ -55,9 +55,7 @@ export const StatusPill: React.FC<StatusPillProps> = ({
     <Badge tone={tone} className={className}>
       <span className="relative flex h-2 w-2">
         {pulse && (
-          <span
-            className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-60 ${DOT_CLASSES[tone]}`}
-          />
+          <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-60 ${DOT_CLASSES[tone]}`} />
         )}
         <span className={`relative inline-flex h-2 w-2 rounded-full ${DOT_CLASSES[tone]}`} />
       </span>

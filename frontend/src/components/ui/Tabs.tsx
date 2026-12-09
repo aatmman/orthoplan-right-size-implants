@@ -26,7 +26,7 @@ export function Tabs<T extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className={`flex items-center gap-1 border-b border-line ${className}`}
+      className={`flex items-center gap-1 border-b border-border-default ${className}`}
     >
       {items.map((item) => {
         const active = item.id === activeId;
@@ -40,7 +40,7 @@ export function Tabs<T extends string>({
             className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
               active
                 ? "border-primary text-primary"
-                : "border-transparent text-ink-secondary hover:border-line-strong hover:text-ink"
+                : "border-transparent text-secondary hover:border-line-strong hover:text-primary"
             }`}
           >
             {item.icon}

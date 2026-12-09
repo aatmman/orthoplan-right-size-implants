@@ -195,7 +195,6 @@ export const SimulatorView: React.FC<Props> = ({
         <InfoBanner
           tone={statusMeta.tone}
           title={statusMeta.title}
-          className="bg-gradient-to-r from-surface via-surface to-blue-50/50 border-blue-100 shadow-card-hover"
         >
           {statusMeta.summary}
         </InfoBanner>
@@ -256,7 +255,7 @@ export const SimulatorView: React.FC<Props> = ({
         {/* 3D Viewport Column */}
         <div className={`flex flex-col space-y-3 ${presentationMode ? "lg:col-span-12" : "lg:col-span-7"}`}>
           {/* Camera & Render Toolbar - Enhanced */}
-          <Card padding="sm" className="flex flex-wrap items-center justify-between gap-2 border-primary/15 bg-gradient-to-r from-surface to-primary-soft/30 shadow-card-hover">
+          <Card padding="sm" className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-lg bg-primary-soft px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-primary">
                 <Sparkles className="h-3.5 w-3.5" />
@@ -306,18 +305,18 @@ export const SimulatorView: React.FC<Props> = ({
 
           {/* 3D Canvas (Lazy-loaded for fast initial bundle) */}
           <div
-            className={`relative overflow-hidden rounded-2xl border border-line bg-ink shadow-elevated ${
+            className={`relative overflow-hidden rounded-card border border-line bg-subtle shadow-elevated ${
               presentationMode ? "h-[min(78vh,900px)]" : "h-[520px]"
             }`}
           >
-            <div className="absolute top-2 left-2 z-10 flex items-center gap-1.5 rounded-lg bg-slate-900/75 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-sm">
+            <div className="absolute top-2 left-2 z-10 flex items-center gap-1.5 rounded-md border border-line bg-surface/90 px-3 py-1.5 text-xs font-medium text-secondary backdrop-blur-sm">
               Drag to orbit · Scroll to zoom
             </div>
             {presentationMode && (
               <button
                 type="button"
                 onClick={() => setInspectorOpen((v) => !v)}
-                className="absolute top-2 right-2 z-20 inline-flex items-center gap-2 rounded-lg bg-slate-900/85 px-3.5 py-2 text-sm font-semibold text-white shadow-lg backdrop-blur-sm transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                className="absolute top-2 right-2 z-20 inline-flex items-center gap-2 rounded-md border border-line bg-surface/95 px-3.5 py-2 text-sm font-semibold text-ink shadow-md backdrop-blur-sm transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               >
                 <SlidersHorizontal className="h-4 w-4" />
                 {inspectorOpen ? "Hide controls" : "Controls"}
@@ -357,7 +356,7 @@ export const SimulatorView: React.FC<Props> = ({
           </div>
 
           {/* Exploded View + Cross-Section + Guided Tour Controls */}
-          <Card padding="sm" className="space-y-3 border-accent/15 bg-gradient-to-r from-surface to-accent-soft/30">
+          <Card padding="sm" className="space-y-3">
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
@@ -502,7 +501,7 @@ export const SimulatorView: React.FC<Props> = ({
                 : ""
           }`}
         >
-          <Card className="bg-gradient-to-br from-surface via-surface to-primary-soft/30 border-primary/20 shadow-card-hover">
+          <Card className="shadow-card-hover">
             <div className="mb-4 flex items-start justify-between gap-2">
               <div>
                 <h2 className="text-base font-semibold text-ink">Pre-op implant fit controls</h2>
@@ -692,7 +691,7 @@ export const SimulatorView: React.FC<Props> = ({
                   type="button"
                   onClick={handleSave}
                   disabled={simLoading}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-accent to-teal-500 px-5 py-3 text-sm font-semibold text-white shadow-glow transition-all hover:from-teal-500 hover:to-accent disabled:opacity-50"
+                  className="btn btn-primary w-full py-3"
                 >
                   <Save className="h-4 w-4" />
                   Verify &amp; save pre-op plan
@@ -707,7 +706,7 @@ export const SimulatorView: React.FC<Props> = ({
           </Card>
 
           {savedSimulations.length > 0 && (
-            <Card padding="sm" className="bg-gradient-to-br from-surface via-surface to-accent-soft/30 border-accent/20">
+            <Card padding="sm">
               <div className="mb-2 text-sm font-semibold text-ink">Saved pre-op simulation plans</div>
               <div className="max-h-36 space-y-1.5 overflow-y-auto font-mono text-sm">
                 {savedSimulations.map((s) => (

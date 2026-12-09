@@ -50,7 +50,7 @@ export const PreOpReportView: React.FC<Props> = ({
       </div>
 
       {/* Report Card - Enhanced */}
-      <Card className="print-only-page mx-auto max-w-4xl space-y-6 p-6 sm:p-8 bg-gradient-to-br from-surface via-surface to-primary-soft/20 border-primary/20 shadow-card-hover">
+      <Card className="print-only-page mx-auto max-w-4xl space-y-6 p-6 sm:p-8 shadow-card-hover">
         {/* Report Header */}
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line/50 pb-4">
           <div className="flex items-center gap-3">
@@ -75,10 +75,7 @@ export const PreOpReportView: React.FC<Props> = ({
 
         {/* Recommended Size & Fit Status - Enhanced */}
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="relative rounded-xl border border-primary/20 bg-primary-soft/30 p-4 shadow-sm">
-            <div className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-white">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-            </div>
+          <div className="rounded-xl border border-primary/20 bg-primary-soft/30 p-4">
             <div className="text-sm font-semibold text-primary">Recommended implant</div>
             <div className="mt-1 text-3xl font-bold tracking-tight text-ink">{prediction.predicted_label}</div>
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
@@ -94,10 +91,7 @@ export const PreOpReportView: React.FC<Props> = ({
             </div>
           </div>
 
-          <div className="relative rounded-xl border border-line bg-subtle/40 p-4">
-            <div className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-accent-soft text-accent">
-              <ShieldCheck className="h-3.5 w-3.5" />
-            </div>
+          <div className="rounded-xl border border-line bg-subtle/40 p-4">
             <div className="text-sm font-semibold text-ink-secondary">3D simulation fit status</div>
             <div className="mt-1.5">
               <Badge
@@ -196,13 +190,13 @@ export const PreOpReportView: React.FC<Props> = ({
               3D viewport snapshot
             </h3>
             {snapshotDataUrl ? (
-              <div className="relative overflow-hidden rounded-xl border border-line bg-ink shadow-sm">
+              <div className="relative overflow-hidden rounded-xl border border-line bg-subtle">
                 <img
                   src={snapshotDataUrl}
                   alt="3D Pre-Op Viewport Snapshot"
                   className="w-full object-contain"
                 />
-                <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-ink/80 to-transparent p-2.5 text-xs text-white">
+                <div className="absolute bottom-0 left-0 right-0 bg-ink/70 p-2.5 text-xs text-white">
                   3D Pre-Op Simulator snapshot · Drag/orbit/zoom captured at {formatDate(new Date())}
                 </div>
               </div>
@@ -222,7 +216,7 @@ export const PreOpReportView: React.FC<Props> = ({
         {simulation && (
           <div className="rounded-xl border border-line bg-subtle/40 p-4">
             <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-ink">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600">
+              <div className="tile h-7 w-7">
                 <Download className="h-3.5 w-3.5" />
               </div>
               Simulation parameters & clearance metrics
@@ -258,9 +252,8 @@ export const PreOpReportView: React.FC<Props> = ({
 
         {/* Clinical Disclaimer - Enhanced */}
         <InfoBanner
-          tone="info"
+          tone="warning"
           title="Clinical disclaimer:"
-          className="bg-gradient-to-r from-surface via-surface to-rose-50/50 border-rose-100"
         >
           Decision-support prototype, not for clinical use. Synthetic catalogs, hospital histories, and sample
           reconstructions are for research and educational demonstration only.

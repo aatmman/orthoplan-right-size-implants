@@ -80,10 +80,10 @@ export const SizingMatrixView: React.FC<Props> = ({ measurements, prediction, ca
 
       <div className="grid gap-5 lg:grid-cols-12">
         {/* Patient vs Catalog SVG Chart - Enhanced */}
-        <Card className="lg:col-span-7 bg-gradient-to-br from-surface via-surface to-primary-soft/30 border-primary/20 shadow-card-hover">
+        <Card className="lg:col-span-7 shadow-card-hover">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary-soft text-primary">
+              <div className="tile h-8 w-8">
                 <Target className="h-4 w-4" />
               </div>
               <div>
@@ -222,7 +222,7 @@ export const SizingMatrixView: React.FC<Props> = ({ measurements, prediction, ca
         </Card>
 
         {/* Compare Two Sizes Side Panel - Enhanced */}
-        <Card className="lg:col-span-5 bg-gradient-to-br from-surface via-surface to-accent-soft/30 border-accent/20">
+        <Card className="lg:col-span-5">
           <div className="mb-3 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <ArrowLeftRight className="h-4 w-4 text-primary" />
@@ -303,10 +303,10 @@ export const SizingMatrixView: React.FC<Props> = ({ measurements, prediction, ca
       </div>
 
       {/* Interactive 30-Size Catalog Table - Enhanced */}
-      <Card className="bg-gradient-to-br from-surface via-surface to-emerald-50/30 border-emerald-200 shadow-card-hover">
+      <Card className="shadow-card-hover">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600">
+            <div className="tile tile-accent h-8 w-8">
               <Search className="h-4 w-4" />
             </div>
             <div>

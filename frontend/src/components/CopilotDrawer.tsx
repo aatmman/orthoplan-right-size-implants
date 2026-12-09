@@ -129,7 +129,7 @@ export const CopilotDrawer: React.FC<Props> = ({ open, onClose, models, contextS
 
   return (
     <aside className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-line bg-surface shadow-2xl">
-      <div className="flex items-center justify-between border-b border-line px-4 py-3.5 bg-gradient-to-r from-surface to-primary-soft/30">
+      <div className="flex items-center justify-between border-b border-line bg-surface px-4 py-3.5">
         <div className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary-soft text-primary">
             <Bot className="h-4 w-4" />
@@ -224,7 +224,7 @@ export const CopilotDrawer: React.FC<Props> = ({ open, onClose, models, contextS
             type="submit"
             disabled={loading || !input.trim()}
             aria-label="Send message"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-primary to-blue-500 px-4 py-2.5 text-sm font-medium text-white hover:from-blue-500 hover:to-blue-400 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-primary-hover disabled:opacity-50"
           >
             <Send className="h-4 w-4" />
           </button>

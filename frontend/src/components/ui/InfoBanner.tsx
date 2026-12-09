@@ -14,19 +14,19 @@ const BANNER_STYLES: Record<
   { wrapper: string; icon: React.ReactNode }
 > = {
   info: {
-    wrapper: "border-primary/20 bg-primary-soft text-ink",
+    wrapper: "border-primary-border bg-primary-soft text-primary",
     icon: <Info className="h-4 w-4 shrink-0 text-primary" />,
   },
   success: {
-    wrapper: "border-success/25 bg-success-soft text-ink",
+    wrapper: "border-success-border bg-success-soft text-primary",
     icon: <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />,
   },
   warning: {
-    wrapper: "border-warning/25 bg-warning-soft text-ink",
+    wrapper: "border-warning-border bg-warning-soft text-primary",
     icon: <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />,
   },
   danger: {
-    wrapper: "border-danger/25 bg-danger-soft text-ink",
+    wrapper: "border-danger-border bg-danger-soft text-primary",
     icon: <ShieldAlert className="h-4 w-4 shrink-0 text-danger" />,
   },
 };
@@ -41,12 +41,12 @@ export const InfoBanner: React.FC<InfoBannerProps> = ({
   const s = BANNER_STYLES[tone];
   return (
     <div
-      className={`flex flex-col gap-3 rounded-card border px-4 py-3.5 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-5 ${s.wrapper} ${className}`}
+      className={`flex flex-col gap-3 rounded-xl border px-4 py-3.5 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-5 ${s.wrapper} ${className}`}
     >
       <div className="flex items-start gap-3">
         <div className="mt-0.5">{s.icon}</div>
-        <div className="text-[0.9375rem] leading-relaxed text-ink-secondary">
-          {title && <span className="font-semibold text-ink">{title} </span>}
+        <div className="text-base leading-relaxed text-secondary">
+          {title && <span className="font-semibold text-primary">{title} </span>}
           {children}
         </div>
       </div>

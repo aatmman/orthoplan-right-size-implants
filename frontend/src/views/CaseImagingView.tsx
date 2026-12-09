@@ -162,7 +162,7 @@ export const CaseImagingView: React.FC<Props> = ({
           <button
             type="button"
             onClick={onProceedToSimulator}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-teal-500 px-5 py-2.5 text-sm font-semibold text-white shadow-glow transition-all hover:from-blue-500 hover:to-teal-400"
+            className="btn btn-primary"
           >
             <ArrowRight className="h-3.5 w-3.5" />
             <span>Proceed to 3D Simulator</span>
@@ -175,10 +175,10 @@ export const CaseImagingView: React.FC<Props> = ({
         <div className="space-y-5 lg:col-span-7">
           {activeTab === "bundles" && (
             <>
-              <Card className="bg-gradient-to-br from-surface via-surface to-primary-soft/40 border-primary/20 shadow-card-hover">
+              <Card className="border-primary/20 shadow-card-hover">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                    <div className="tile h-8 w-8">
                       <Sparkles className="h-4 w-4" />
                     </div>
                     <h2 className="text-base font-semibold text-ink">Precomputed offline reconstruction bundles</h2>
@@ -214,7 +214,7 @@ export const CaseImagingView: React.FC<Props> = ({
                           )}
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-2.5">
-                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
+                              <div className="tile h-8 w-8">
                                 <FileBox className="h-4 w-4" />
                               </div>
                               <span className="font-mono text-sm font-semibold text-ink">{c.case_id}</span>
@@ -233,9 +233,9 @@ export const CaseImagingView: React.FC<Props> = ({
               </Card>
 
               {activeMeta && (
-                <Card className="bg-gradient-to-br from-surface via-surface to-accent-soft/40 border-accent/20">
+                <Card className="border-accent/20">
                   <div className="mb-4 flex items-center gap-2">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                    <div className="tile tile-accent h-8 w-8">
                       <ShieldCheck className="h-4 w-4" />
                     </div>
                     <h2 className="text-base font-semibold text-ink">Case validation checklist</h2>
@@ -263,9 +263,9 @@ export const CaseImagingView: React.FC<Props> = ({
           )}
 
           {activeTab === "upload" && (
-            <Card className="bg-gradient-to-br from-surface via-surface to-primary-soft/40 border-primary/20 shadow-card-hover">
+            <Card className="border-primary/20 shadow-card-hover">
               <div className="mb-4 flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                <div className="tile h-8 w-8">
                   <Upload className="h-4 w-4" />
                 </div>
                 <div>
@@ -288,11 +288,11 @@ export const CaseImagingView: React.FC<Props> = ({
                 onDrop={handleDrop}
                 className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-card border-2 border-dashed px-6 py-7 text-center transition-all ${
                   isDragging
-                    ? "border-primary bg-primary-soft text-primary shadow-glow"
+                    ? "border-primary bg-primary-soft text-primary"
                     : "border-line-strong bg-subtle/40 text-ink-secondary hover:border-primary hover:bg-primary-soft/40"
                 }`}
               >
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                <div className="tile h-12 w-12">
                   <FileBox className="h-6 w-6" />
                 </div>
                 <div className="text-sm font-medium text-ink">
@@ -347,9 +347,9 @@ export const CaseImagingView: React.FC<Props> = ({
           )}
 
           {activeTab === "resources" && (
-            <Card className="bg-gradient-to-br from-surface via-surface to-accent-soft/40 border-accent/20">
+            <Card className="border-accent/20">
               <div className="mb-4 flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                <div className="tile tile-accent h-8 w-8">
                   <Download className="h-4 w-4" />
                 </div>
                 <div>
@@ -388,9 +388,9 @@ export const CaseImagingView: React.FC<Props> = ({
         {/* Right Sidebar: Active Case Inspection */}
         <div className="space-y-5 lg:col-span-5">
           {/* Active Case Inspection */}
-          <Card className="bg-gradient-to-br from-surface via-surface to-primary-soft/30 border-primary/20 shadow-card-hover">
+          <Card className="border-primary/20 shadow-card-hover">
             <div className="mb-3 flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary-soft text-primary">
+              <div className="tile h-8 w-8">
                 <ImageIcon className="h-4 w-4" />
               </div>
               <h2 className="text-base font-semibold text-ink">Active case inspection</h2>
@@ -456,23 +456,23 @@ export const CaseImagingView: React.FC<Props> = ({
 
           {/* Quick Stats if case loaded */}
           {activeMeta && (
-            <Card className="bg-gradient-to-br from-surface via-surface to-accent-soft/40 border-accent/20">
+            <Card className="border-accent/20">
               <div className="mb-3 flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                <div className="tile tile-accent h-8 w-8">
                   <Box className="h-4 w-4" />
                 </div>
                 <h2 className="text-base font-semibold text-ink">3D Reconstruction ready</h2>
               </div>
               <div className="grid grid-cols-3 gap-3 text-center">
-                <div className="rounded-lg bg-white/50 p-3">
+                <div className="rounded-lg border border-line bg-subtle p-3">
                   <div className="font-mono text-xl font-bold text-ink">1</div>
                   <div className="text-xs font-semibold uppercase tracking-wider text-ink-secondary">Femur Mesh</div>
                 </div>
-                <div className="rounded-lg bg-white/50 p-3">
+                <div className="rounded-lg border border-line bg-subtle p-3">
                   <div className="font-mono text-xl font-bold text-primary">{activeMeta.source_views.length}</div>
                   <div className="text-xs font-semibold uppercase tracking-wider text-ink-secondary">Source Views</div>
                 </div>
-                <div className="rounded-lg bg-white/50 p-3">
+                <div className="rounded-lg border border-line bg-subtle p-3">
                   <div className="font-mono text-xl font-bold text-accent">3</div>
                   <div className="text-xs font-semibold uppercase tracking-wider text-ink-secondary">Output Views</div>
                 </div>
