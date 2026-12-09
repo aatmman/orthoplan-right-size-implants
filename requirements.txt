@@ -1,0 +1,10 @@
+trimesh>=4.4.0
+numpy>=1.26.0,<2.2.0
+scipy>=1.13.0
+pandas>=2.2.0
+qrcode[pil]>=7.4.2
+pillow>=10.3.0
+pytest>=8.2.0
+fastapi>=0.115.0
+uvicorn>=0.30.0
+python-multipart>=0.0.9
