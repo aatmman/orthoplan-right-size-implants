@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Database, Download, QrCode, RefreshCw } from "lucide-react";
+import { Database, Download, QrCode, RefreshCw, TrendingDown, PackageCheck, ShieldCheck, Target } from "lucide-react";
 import { Badge, Card, Stat } from "../components/ui";
 import type { KitRecommendation, SizePrediction, TrackingEventRecord } from "../types";
 
@@ -94,32 +94,39 @@ export const KitTrackingView: React.FC<Props> = ({
 
   return (
     <div className="space-y-5">
-      <Card className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      {/* Header with Hospital Selector */}
+      <Card className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between bg-gradient-to-br from-surface via-surface to-primary-soft/30 border-primary/20 shadow-card-hover">
         <div>
           <div className="flex flex-wrap items-center gap-2">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary-soft text-primary">
+              <PackageCheck className="h-4 w-4" />
+            </div>
             <h2 className="text-base font-semibold text-ink">Hospital kit optimization & traceability</h2>
             <Badge tone="warning">Synthetic hospital history</Badge>
           </div>
-          <p className="mt-1 text-xs text-ink-secondary">
+          <p className="mt-1.5 text-sm leading-relaxed text-ink-secondary">
             Smallest size set covering ≥95% historical demand + ±1 safety margin vs. standard 30-size shipment.
           </p>
         </div>
-        <select
-          aria-label="Select hospital"
-          value={selectedHospital}
-          onChange={(e) => onSelectHospital(e.target.value)}
-          className="rounded-lg border border-line bg-surface px-3 py-2 text-xs font-medium text-ink focus:border-primary focus:outline-none"
-        >
-          {hospitals.map((h) => (
-            <option key={h} value={h}>
-              {h} (Synthetic)
-            </option>
-          ))}
-        </select>
+        <div className="flex items-center gap-3 sm:ml-auto">
+          <select
+            aria-label="Select hospital"
+            value={selectedHospital}
+            onChange={(e) => onSelectHospital(e.target.value)}
+            className="rounded-lg border border-line bg-surface px-3.5 py-2.5 text-sm font-medium text-ink focus:border-primary focus:outline-none min-w-[220px]"
+          >
+            {hospitals.map((h) => (
+              <option key={h} value={h}>
+                {h} (Synthetic)
+              </option>
+            ))}
+          </select>
+        </div>
       </Card>
 
       {kitRec && (
         <>
+          {/* Impact Metrics - Enhanced */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Stat
               label="Size reduction"
@@ -151,13 +158,19 @@ export const KitTrackingView: React.FC<Props> = ({
           </div>
 
           <div className="grid gap-5 lg:grid-cols-12">
-            <Card className="lg:col-span-7">
+            {/* Coverage & Operational Reduction Chart - Enhanced */}
+            <Card className="lg:col-span-7 bg-gradient-to-br from-surface via-surface to-accent-soft/30 border-accent/20">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-base font-semibold text-ink">Coverage & operational reduction chart</h3>
-                  <p className="text-xs text-ink-secondary">Standard 30-size tray vs. right-sized hospital kit</p>
+                <div className="flex items-center gap-2">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                    <TrendingDown className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-semibold text-ink">Coverage & operational reduction chart</h3>
+                    <p className="text-sm text-ink-secondary">Standard 30-size tray vs. right-sized hospital kit</p>
+                  </div>
                 </div>
-                <div className="flex items-center gap-3 text-xs">
+                <div className="flex items-center gap-3 text-sm">
                   <span className="flex items-center gap-1.5 text-ink-secondary">
                     <span className="h-2.5 w-2.5 rounded-sm bg-ink-muted/60" /> Before
                   </span>
@@ -169,7 +182,7 @@ export const KitTrackingView: React.FC<Props> = ({
 
               <div className="space-y-4">
                 {bars.map((b) => (
-                  <div key={b.label} className="space-y-1.5 text-xs">
+                  <div key={b.label} className="space-y-2 text-sm">
                     <div className="flex justify-between">
                       <span className="font-medium text-ink">{b.label}</span>
                       <span className="font-mono tabular-nums text-ink-secondary">
@@ -195,8 +208,8 @@ export const KitTrackingView: React.FC<Props> = ({
               </div>
 
               <div className="mt-5 border-t border-line pt-4">
-                <div className="mb-2 text-xs font-medium text-ink-secondary">Recommended kit manifest</div>
-                <div className="flex flex-wrap gap-1.5 font-mono text-xs">
+                <div className="mb-2 text-sm font-medium text-ink-secondary">Recommended kit manifest</div>
+                <div className="flex flex-wrap gap-2 font-mono text-sm">
                   {kitRec.recommended_sizes.map((s) => (
                     <span
                       key={s}
@@ -210,29 +223,45 @@ export const KitTrackingView: React.FC<Props> = ({
                     </span>
                   ))}
                 </div>
+                <div className="mt-3 flex items-center gap-1.5 text-sm text-ink-secondary">
+                  <Target className="h-3.5 w-3.5 text-primary" />
+                  <span>
+                    {kitRec.recommended_sizes.length} sizes total ·{" "}
+                    {kitRec.recommended_sizes.filter((s) => prediction.margin_sizes.includes(s)).length} in ±1 bracket
+                  </span>
+                </div>
               </div>
             </Card>
 
-            <Card className="lg:col-span-5">
+            {/* Sterile Tray QR Traceability Tag - Enhanced */}
+            <Card className="lg:col-span-5 bg-gradient-to-br from-surface via-surface to-blue-50/30 border-blue-100 shadow-card-hover">
               <div className="mb-3 flex items-center gap-2">
-                <QrCode className="h-4 w-4 text-primary" />
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-100 text-blue-600">
+                  <QrCode className="h-4 w-4" />
+                </div>
                 <h3 className="text-base font-semibold text-ink">Sterile tray QR traceability tag</h3>
               </div>
               {qrDataUrl && (
                 <div className="flex flex-col items-center gap-3 rounded-lg border border-line bg-subtle/50 p-5">
-                  <img
-                    src={qrDataUrl}
-                    alt="Hospital Kit QR Code"
-                    className="h-40 w-40 rounded-lg border border-line bg-white p-1.5 shadow-sm"
-                  />
-                  <div className="text-center text-xs text-ink-secondary">
+                  <div className="relative">
+                    <img
+                      src={qrDataUrl}
+                      alt="Hospital Kit QR Code"
+                      className="h-40 w-40 rounded-lg border border-line bg-white p-1.5 shadow-sm"
+                    />
+                    <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 flex items-center gap-1 rounded-full bg-white/95 px-2 py-1 text-xs font-mono font-medium text-ink-secondary shadow-sm backdrop-blur">
+                      <ShieldCheck className="h-2.5 w-2.5 text-accent" />
+                      <span>Verified</span>
+                    </div>
+                  </div>
+                  <div className="text-center text-sm text-ink-secondary">
                     {selectedHospital} · <span className="font-mono font-medium text-ink">{kitRec.recommended_sizes.length}</span>{" "}
                     sizes
                   </div>
                   <a
                     href={qrDataUrl}
                     download={`kit_qr_${selectedHospital.toLowerCase().replace(/\s+/g, "_")}.png`}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3.5 py-2 text-xs font-medium text-ink hover:border-primary/40 hover:text-primary"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-4 py-2.5 text-sm font-medium text-ink hover:border-primary/40 hover:text-primary hover:bg-primary-soft/30"
                   >
                     <Download className="h-3.5 w-3.5" /> Download QR tag PNG
                   </a>
@@ -243,13 +272,20 @@ export const KitTrackingView: React.FC<Props> = ({
         </>
       )}
 
-      {/* Event Logger & Closed-Loop Re-run */}
-      <Card>
+      {/* Event Logger & Closed-Loop Re-run - Enhanced */}
+      <Card className="bg-gradient-to-br from-surface via-surface to-emerald-50/30 border-emerald-200 shadow-card-hover">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h3 className="text-base font-semibold text-ink">Implant event ledger</h3>
-            <div className="text-xs text-ink-secondary">
-              Engine: {dbHealth?.engine || "SQLite WAL"} · Total logged events:{" "}
+            <div className="flex items-center gap-2">
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600">
+                <Database className="h-4 w-4" />
+              </div>
+              <h3 className="text-base font-semibold text-ink">Implant event ledger</h3>
+            </div>
+            <div className="mt-1 flex items-center gap-2 text-sm text-ink-secondary">
+              <span className="font-mono text-primary">{dbHealth?.engine || "SQLite WAL"}</span>
+              <span>·</span>
+              <span>Total logged events: </span>
               <span className="font-mono tabular-nums font-medium text-ink">
                 {dbHealth?.tracking_events ?? events.length}
               </span>
@@ -259,10 +295,10 @@ export const KitTrackingView: React.FC<Props> = ({
             <button
               type="button"
               onClick={() => onToggleLiveEvents(!includeLiveEvents)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-sm font-medium transition-all ${
                 includeLiveEvents
-                  ? "border-accent/30 bg-accent-soft text-accent"
-                  : "border-primary bg-primary text-white hover:bg-primary-hover"
+                  ? "border-accent/30 bg-accent-soft text-accent hover:bg-accent"
+                  : "border-primary bg-primary text-white hover:bg-primary-hover shadow-sm"
               }`}
             >
               <RefreshCw className="h-3.5 w-3.5" />
@@ -273,7 +309,7 @@ export const KitTrackingView: React.FC<Props> = ({
             <button
               type="button"
               onClick={() => setShowSchema(!showSchema)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3.5 py-2 text-sm font-medium text-ink-secondary hover:bg-subtle hover:text-ink"
             >
               <Database className="h-3.5 w-3.5 text-primary" />
               {showSchema ? "Hide" : "View"} DB schema
@@ -282,14 +318,19 @@ export const KitTrackingView: React.FC<Props> = ({
         </div>
 
         {showSchema && (
-          <div className="mb-4 rounded-lg border border-line bg-subtle/60 p-3 text-xs text-ink-secondary">
-            <div className="mb-1 font-medium text-primary">
+          <div className="mb-4 rounded-lg border border-line bg-subtle/60 p-3.5 text-sm leading-relaxed text-ink-secondary animate-in fade-in slide-in-from-top-1 duration-150">
+            <div className="mb-1 flex items-center gap-1.5 font-medium text-primary">
+              <Target className="h-3.5 w-3.5" />
               PostgreSQL production target (backend/schema.postgres.sql) ↔ Local SQLite WAL
             </div>
-            <div>
-              Tables: <code className="font-mono text-ink">cases</code> →{" "}
-              <code className="font-mono text-ink">preop_simulations</code> &{" "}
-              <code className="font-mono text-ink">implant_events</code> (append-only issued/used/returned ledger).
+            <div className="flex items-center gap-1.5">
+              <span>Tables:</span>
+              <code className="font-mono text-ink">cases</code>
+              <span>→</span>
+              <code className="font-mono text-ink">preop_simulations</code>
+              <span>&amp;</span>
+              <code className="font-mono text-ink">implant_events</code>
+              <span className="text-ink-secondary">(append-only issued/used/returned ledger).</span>
             </div>
           </div>
         )}
@@ -299,7 +340,7 @@ export const KitTrackingView: React.FC<Props> = ({
             value={evCase}
             onChange={(e) => setEvCase(e.target.value)}
             placeholder="Case ID"
-            className="rounded-lg border border-line bg-surface px-3 py-2 font-mono text-xs text-ink focus:border-primary focus:outline-none"
+            className="rounded-lg border border-line bg-surface px-3.5 py-2.5 font-mono text-sm text-ink focus:border-primary focus:outline-none"
             required
           />
           <input
@@ -308,13 +349,13 @@ export const KitTrackingView: React.FC<Props> = ({
             max={30}
             value={evSize}
             onChange={(e) => setEvSize(Number(e.target.value))}
-            className="rounded-lg border border-line bg-surface px-3 py-2 font-mono text-xs text-ink focus:border-primary focus:outline-none"
+            className="rounded-lg border border-line bg-surface px-3.5 py-2.5 font-mono text-sm text-ink focus:border-primary focus:outline-none"
             required
           />
           <select
             value={evType}
             onChange={(e) => setEvType(e.target.value as "issued" | "used" | "returned")}
-            className="rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink focus:border-primary focus:outline-none"
+            className="rounded-lg border border-line bg-surface px-3.5 py-2.5 text-sm text-ink focus:border-primary focus:outline-none"
           >
             <option value="issued">Issued</option>
             <option value="used">Used</option>
@@ -324,20 +365,20 @@ export const KitTrackingView: React.FC<Props> = ({
             value={evNotes}
             onChange={(e) => setEvNotes(e.target.value)}
             placeholder="Notes"
-            className="rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink focus:border-primary focus:outline-none"
+            className="rounded-lg border border-line bg-surface px-3.5 py-2.5 text-sm text-ink focus:border-primary focus:outline-none"
           />
           <button
             type="submit"
             disabled={submitting}
-            className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
+            className="rounded-lg bg-gradient-to-r from-accent to-teal-500 px-4 py-2.5 text-sm font-semibold text-white hover:from-teal-500 hover:to-accent shadow-sm disabled:opacity-50"
           >
             {submitting ? "Logging..." : "Log event"}
           </button>
         </form>
 
         <div className="max-h-56 overflow-auto rounded-lg border border-line">
-          <table className="w-full text-left text-xs">
-            <thead className="sticky top-0 border-b border-line bg-subtle text-xs font-medium text-ink-secondary">
+          <table className="w-full text-left text-sm">
+            <thead className="sticky top-0 border-b border-line bg-subtle text-xs font-semibold uppercase tracking-wide text-ink-secondary">
               <tr>
                 <th className="px-3 py-2">Timestamp</th>
                 <th className="px-3 py-2">Case ID</th>
@@ -350,12 +391,12 @@ export const KitTrackingView: React.FC<Props> = ({
               {events.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-3 py-6 text-center text-ink-secondary">
-                    No events logged yet for {selectedHospital}.
+                    No events logged yet for <span className="font-medium text-ink">{selectedHospital}</span>.
                   </td>
                 </tr>
               ) : (
                 events.map((ev) => (
-                  <tr key={ev.id} className="text-ink-secondary">
+                  <tr key={ev.id} className="text-ink-secondary hover:bg-subtle/40 transition-colors">
                     <td className="px-3 py-2 font-mono">{ev.timestamp}</td>
                     <td className="px-3 py-2 font-mono text-ink">{ev.case_id}</td>
                     <td className="px-3 py-2 font-mono text-ink">Size {String(ev.implant_size).padStart(2, "0")}</td>

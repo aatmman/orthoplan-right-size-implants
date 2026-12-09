@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Bot, Box, FileImage, FileText, Layers, PackageCheck, Play, Search, X } from "lucide-react";
+import { Badge } from "./ui";
 
 export interface CommandAction {
   id: string;
@@ -138,15 +139,17 @@ export const CommandPalette: React.FC<Props> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Command palette"
-      className="no-print fixed inset-0 z-50 flex items-start justify-center bg-ink/40 px-4 pt-24 backdrop-blur-sm"
+      className="no-print fixed inset-0 z-50 flex items-start justify-center bg-ink/50 px-4 pt-24 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg overflow-hidden rounded-card border border-line bg-surface shadow-elevated"
+        className="w-full max-w-lg overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl animate-in fade-in slide-in-from-top-4 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-2.5 border-b border-line px-4 py-3">
-          <Search className="h-4 w-4 text-ink-muted" />
+        <div className="flex items-center gap-2.5 border-b border-line px-4 py-3 bg-gradient-to-r from-surface to-primary-soft/30">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary-soft text-primary">
+            <Search className="h-4 w-4" />
+          </div>
           <input
             autoFocus
             value={query}
@@ -155,13 +158,13 @@ export const CommandPalette: React.FC<Props> = ({
               setActiveIdx(0);
             }}
             placeholder="Jump to a screen, load demo case, or open OrthoCopilot..."
-            className="flex-1 bg-transparent text-sm text-ink placeholder:text-ink-muted focus:outline-none"
+            className="flex-1 bg-transparent text-base text-ink placeholder:text-ink-muted focus:outline-none"
           />
           <button
             type="button"
             onClick={onClose}
             aria-label="Close command palette"
-            className="rounded p-1 text-ink-muted hover:bg-subtle hover:text-ink"
+            className="rounded-lg p-1 text-ink-muted hover:bg-subtle hover:text-ink"
           >
             <X className="h-4 w-4" />
           </button>
@@ -169,7 +172,7 @@ export const CommandPalette: React.FC<Props> = ({
 
         <div className="max-h-72 overflow-y-auto p-2">
           {filtered.length === 0 ? (
-            <div className="px-3 py-6 text-center text-xs text-ink-secondary">No matching commands found.</div>
+            <div className="px-3 py-8 text-center text-sm text-ink-secondary">No matching commands found.</div>
           ) : (
             filtered.map((item, idx) => (
               <button
@@ -179,18 +182,18 @@ export const CommandPalette: React.FC<Props> = ({
                   item.onRun();
                   onClose();
                 }}
-                className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${
-                  idx === activeIdx ? "bg-primary-soft text-primary" : "text-ink hover:bg-subtle"
+                className={`flex w-full items-center justify-between rounded-lg px-3 py-3 text-left text-base transition-colors ${
+                  idx === activeIdx ? "bg-primary-soft text-primary shadow-sm" : "text-ink hover:bg-subtle"
                 }`}
               >
                 <span className="flex items-center gap-2.5">
-                  {item.icon}
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-subtle">{item.icon}</span>
                   <span className="font-medium">{item.label}</span>
                 </span>
                 <span className="flex items-center gap-2 text-xs text-ink-muted">
-                  <span>{item.category}</span>
+                  <Badge tone="neutral">{item.category}</Badge>
                   {item.shortcut && (
-                    <kbd className="rounded border border-line bg-subtle px-1.5 py-0.5 font-mono text-xs text-ink-secondary">
+                    <kbd className="rounded border border-line bg-subtle px-2 py-0.5 font-mono text-sm text-ink-secondary">
                       {item.shortcut}
                     </kbd>
                   )}
@@ -198,6 +201,13 @@ export const CommandPalette: React.FC<Props> = ({
               </button>
             ))
           )}
+        </div>
+
+        <div className="border-t border-line px-4 py-2.5 text-center text-sm text-ink-secondary">
+          <kbd className="rounded border border-line bg-subtle px-2 py-0.5 font-mono text-sm text-ink-secondary mr-2">⌘K</kbd>
+          <span>to open · </span>
+          <kbd className="rounded border border-line bg-subtle px-2 py-0.5 font-mono text-sm text-ink-secondary mr-2">Esc</kbd>
+          <span>to close</span>
         </div>
       </div>
     </div>

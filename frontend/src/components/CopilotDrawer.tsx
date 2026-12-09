@@ -128,15 +128,15 @@ export const CopilotDrawer: React.FC<Props> = ({ open, onClose, models, contextS
   const activeModelMeta = models.find((m) => m.id === selectedModel);
 
   return (
-    <aside className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-line bg-surface shadow-elevated">
-      <div className="flex items-center justify-between border-b border-line px-4 py-3.5">
+    <aside className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-line bg-surface shadow-2xl">
+      <div className="flex items-center justify-between border-b border-line px-4 py-3.5 bg-gradient-to-r from-surface to-primary-soft/30">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-soft text-primary">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary-soft text-primary">
             <Bot className="h-4 w-4" />
           </div>
           <div>
-            <div className="text-sm font-semibold text-ink">OrthoCopilot</div>
-            <div className="text-xs text-ink-secondary">Live case & simulator context attached</div>
+            <div className="text-base font-semibold text-ink">OrthoCopilot</div>
+            <div className="text-sm text-ink-secondary">Live case & simulator context attached</div>
           </div>
         </div>
         <button
@@ -150,11 +150,11 @@ export const CopilotDrawer: React.FC<Props> = ({ open, onClose, models, contextS
       </div>
 
       <div className="border-b border-line bg-subtle/50 px-4 py-3">
-        <label className="mb-1 block text-xs font-medium text-ink-secondary">Inference model</label>
+        <label className="mb-1.5 block text-sm font-medium text-ink-secondary">Inference model</label>
         <select
           value={selectedModel}
           onChange={(e) => setSelectedModel(e.target.value)}
-          className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-primary focus:outline-none"
+          className="w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink focus:border-primary focus:outline-none"
         >
           {models.map((m) => (
             <option key={m.id} value={m.id}>
@@ -163,21 +163,21 @@ export const CopilotDrawer: React.FC<Props> = ({ open, onClose, models, contextS
           ))}
         </select>
         {activeModelMeta && (
-          <div className="mt-1.5 flex items-center justify-between text-xs text-ink-secondary">
+          <div className="mt-2 flex items-center justify-between text-sm text-ink-secondary">
             <span>{activeModelMeta.role}</span>
             <span className="font-mono text-ink-muted">{activeModelMeta.envVar}</span>
           </div>
         )}
       </div>
 
-      <div className="flex flex-wrap gap-1.5 border-b border-line px-4 py-2.5">
+      <div className="flex flex-wrap gap-1.5 border-b border-line px-4 py-2.5 bg-subtle/30">
         {QUICK_PROMPTS.map((qp) => (
           <button
             key={qp}
             type="button"
             onClick={() => sendMessage(qp)}
             disabled={loading}
-            className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 text-xs text-ink-secondary transition-colors hover:border-primary/40 hover:bg-primary-soft hover:text-primary disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-sm text-ink-secondary transition-all hover:border-primary/40 hover:bg-primary-soft hover:text-primary disabled:opacity-50"
           >
             <Sparkles className="h-3 w-3 text-primary" />
             {qp}
@@ -185,7 +185,7 @@ export const CopilotDrawer: React.FC<Props> = ({ open, onClose, models, contextS
         ))}
       </div>
 
-      <div className="flex-1 space-y-3 overflow-y-auto bg-app/50 px-4 py-3 text-sm leading-relaxed">
+      <div className="flex-1 space-y-3 overflow-y-auto bg-app/50 px-4 py-4 text-base leading-relaxed">
         {messages.map((msg, idx) => (
           <div
             key={idx}
@@ -196,11 +196,11 @@ export const CopilotDrawer: React.FC<Props> = ({ open, onClose, models, contextS
             }`}
           >
             <FormattedCopilotText content={msg.content} />
-            {msg.meta && <div className="mt-1.5 text-xs text-ink-muted">{msg.meta}</div>}
+            {msg.meta && <div className="mt-2 text-sm text-ink-muted">{msg.meta}</div>}
           </div>
         ))}
         {loading && (
-          <div className="rounded-card border border-line bg-surface p-3.5 text-xs font-medium text-primary">
+          <div className="rounded-card border border-primary/20 bg-primary-soft p-4 text-sm font-semibold text-primary animate-pulse">
             Evaluating live surgical telemetry...
           </div>
         )}
@@ -218,13 +218,13 @@ export const CopilotDrawer: React.FC<Props> = ({ open, onClose, models, contextS
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask about fit, breach risk, angles, or kit..."
-            className="flex-1 rounded-lg border border-line bg-subtle/40 px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-primary focus:bg-surface focus:outline-none"
+            className="flex-1 rounded-lg border border-line bg-subtle/40 px-3.5 py-2.5 text-base text-ink placeholder:text-ink-muted focus:border-primary focus:bg-surface focus:outline-none"
           />
           <button
             type="submit"
             disabled={loading || !input.trim()}
             aria-label="Send message"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-medium text-white hover:bg-primary-hover disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-primary to-blue-500 px-4 py-2.5 text-sm font-medium text-white hover:from-blue-500 hover:to-blue-400 disabled:opacity-50"
           >
             <Send className="h-4 w-4" />
           </button>

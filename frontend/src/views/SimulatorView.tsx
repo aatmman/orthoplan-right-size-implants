@@ -11,6 +11,11 @@ import {
   Save,
   Scissors,
   ShieldAlert,
+  SlidersHorizontal,
+  Sparkles,
+  TrendingDown,
+  Zap,
+  XCircle,
 } from "lucide-react";
 import { ImplantExplainPanel, TOUR_STEPS } from "../components/ImplantExplainPanel";
 import type { AnatomyPartId, BoneRenderMode, CameraPreset } from "../components/SurgicalViewport3D";
@@ -19,6 +24,7 @@ import { Card, InfoBanner, SegmentedControl, Skeleton, Slider, Stat } from "../c
 const LazySurgicalViewport3D = lazy(() =>
   import("../components/SurgicalViewport3D").then((m) => ({ default: m.SurgicalViewport3D }))
 );
+
 import type {
   CatalogItem,
   FemurMeasurements,
@@ -41,6 +47,8 @@ interface Props {
   onChangeParams: (next: SimulationParamsState) => void;
   onSaveSimulation: (approved: boolean) => Promise<void>;
   simLoading: boolean;
+  /** Booth/presentation mode: full-bleed 3D viewport with the inspector rail hidden. */
+  presentationMode?: boolean;
 }
 
 const STATUS_BANNER: Record<
@@ -81,6 +89,7 @@ export const SimulatorView: React.FC<Props> = ({
   onChangeParams,
   onSaveSimulation,
   simLoading,
+  presentationMode = false,
 }) => {
   const [boneMode, setBoneMode] = useState<BoneRenderMode>("translucent");
   const [showBone, setShowBone] = useState(true);
@@ -106,6 +115,8 @@ export const SimulatorView: React.FC<Props> = ({
   const [presetNonce, setPresetNonce] = useState(0);
   const [screenshotNonce, setScreenshotNonce] = useState(0);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const [activeSection, setActiveSection] = useState<"alignment" | "placement" | "layers">("alignment");
+  const [inspectorOpen, setInspectorOpen] = useState(false);
 
   const activeCatalogRow = catalog.find((c) => c.size_id === simParams.size_id) ?? prediction.catalog_match;
 
@@ -162,11 +173,30 @@ export const SimulatorView: React.FC<Props> = ({
   const statusMeta = simulation ? STATUS_BANNER[simulation.status] : null;
   const activeExplainPart = selectedPart ?? hoveredPart;
 
+  const renderSectionTab = (id: "alignment" | "placement" | "layers", label: string, icon: React.ReactNode) => (
+    <button
+      type="button"
+      onClick={() => setActiveSection(id)}
+      className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition-all ${
+        activeSection === id
+          ? "bg-primary text-white shadow-sm"
+          : "text-ink-secondary hover:bg-subtle hover:text-ink"
+      }`}
+    >
+      {icon}
+      <span>{label}</span>
+    </button>
+  );
+
   return (
     <div className="space-y-5">
-      {/* Fit Status Banner */}
+      {/* Fit Status Banner with enhanced styling */}
       {statusMeta && (
-        <InfoBanner tone={statusMeta.tone} title={statusMeta.title}>
+        <InfoBanner
+          tone={statusMeta.tone}
+          title={statusMeta.title}
+          className="bg-gradient-to-r from-surface via-surface to-blue-50/50 border-blue-100 shadow-card-hover"
+        >
           {statusMeta.summary}
         </InfoBanner>
       )}
@@ -182,8 +212,8 @@ export const SimulatorView: React.FC<Props> = ({
               simulation.min_endosteal_clearance_mm < 0
                 ? "danger"
                 : simulation.min_endosteal_clearance_mm < 0.8
-                  ? "warning"
-                  : "accent"
+                ? "warning"
+                : "accent"
             }
             helper="Healthy range: ≥ 0.8 mm"
             tooltip="Minimum radial distance between the stem body and the estimated inner cortical wall. Healthy range: ≥ 0.8 mm (negative indicates breach risk)."
@@ -224,10 +254,14 @@ export const SimulatorView: React.FC<Props> = ({
 
       <div className="grid gap-5 lg:grid-cols-12">
         {/* 3D Viewport Column */}
-        <div className="flex flex-col space-y-3 lg:col-span-7">
-          {/* Camera & Render Toolbar */}
-          <Card padding="sm" className="flex flex-wrap items-center justify-between gap-2">
+        <div className={`flex flex-col space-y-3 ${presentationMode ? "lg:col-span-12" : "lg:col-span-7"}`}>
+          {/* Camera & Render Toolbar - Enhanced */}
+          <Card padding="sm" className="flex flex-wrap items-center justify-between gap-2 border-primary/15 bg-gradient-to-r from-surface to-primary-soft/30 shadow-card-hover">
             <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-primary-soft px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-primary">
+                <Sparkles className="h-3.5 w-3.5" />
+                3D Surgical Viewport
+              </span>
               <SegmentedControl
                 ariaLabel="Camera preset"
                 value={cameraPreset}
@@ -243,9 +277,9 @@ export const SimulatorView: React.FC<Props> = ({
                 type="button"
                 onClick={() => selectPreset("default")}
                 title="Reset camera"
-                className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-medium text-ink-secondary hover:bg-subtle hover:text-ink"
               >
-                <RotateCcw className="h-3.5 w-3.5" /> Reset view
+                <RotateCcw className="h-4 w-4" /> Reset
               </button>
             </div>
 
@@ -263,15 +297,32 @@ export const SimulatorView: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => setScreenshotNonce((n) => n + 1)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:border-primary/40 hover:text-primary"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-medium text-ink-secondary hover:border-primary/40 hover:text-primary hover:bg-primary-soft/30"
               >
-                <Camera className="h-3.5 w-3.5" /> Export PNG
+                <Camera className="h-4 w-4" /> Export PNG
               </button>
             </div>
           </Card>
 
           {/* 3D Canvas (Lazy-loaded for fast initial bundle) */}
-          <div className="h-[460px] sm:h-[540px]">
+          <div
+            className={`relative overflow-hidden rounded-2xl border border-line bg-ink shadow-elevated ${
+              presentationMode ? "h-[min(78vh,900px)]" : "h-[520px]"
+            }`}
+          >
+            <div className="absolute top-2 left-2 z-10 flex items-center gap-1.5 rounded-lg bg-slate-900/75 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-sm">
+              Drag to orbit · Scroll to zoom
+            </div>
+            {presentationMode && (
+              <button
+                type="button"
+                onClick={() => setInspectorOpen((v) => !v)}
+                className="absolute top-2 right-2 z-20 inline-flex items-center gap-2 rounded-lg bg-slate-900/85 px-3.5 py-2 text-sm font-semibold text-white shadow-lg backdrop-blur-sm transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+              >
+                <SlidersHorizontal className="h-4 w-4" />
+                {inspectorOpen ? "Hide controls" : "Controls"}
+              </button>
+            )}
             <Suspense fallback={<Skeleton className="h-full w-full rounded-card" />}>
               <LazySurgicalViewport3D
                 mesh={mesh}
@@ -306,27 +357,27 @@ export const SimulatorView: React.FC<Props> = ({
           </div>
 
           {/* Exploded View + Cross-Section + Guided Tour Controls */}
-          <Card padding="sm" className="space-y-3">
+          <Card padding="sm" className="space-y-3 border-accent/15 bg-gradient-to-r from-surface to-accent-soft/30">
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5 text-xs font-semibold text-ink">
-                    <Layers className="h-3.5 w-3.5 text-primary" /> Exploded view
+                  <span className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+                    <Layers className="h-4 w-4 text-primary" /> Exploded view
                   </span>
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={handleAssemble}
-                      className="rounded-md border border-line bg-subtle px-2 py-0.5 text-xs font-medium text-ink-secondary hover:text-ink"
+                      className="rounded-lg border border-line bg-subtle px-2.5 py-1 text-sm font-medium text-ink-secondary hover:text-ink"
                     >
                       Assemble
                     </button>
                     <button
                       type="button"
                       onClick={startGuidedTour}
-                      className="inline-flex items-center gap-1 rounded-md bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary hover:bg-primary hover:text-white"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-primary-soft px-2.5 py-1 text-sm font-medium text-primary hover:bg-primary hover:text-white"
                     >
-                      <Play className="h-3 w-3" /> Guided tour
+                      <Play className="h-3.5 w-3.5" /> Guided tour
                     </button>
                   </div>
                 </div>
@@ -340,12 +391,12 @@ export const SimulatorView: React.FC<Props> = ({
                   ticks={[0, 50, 100]}
                   onChange={setExplodePct}
                 />
-                <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-secondary">
+                <label className="flex cursor-pointer items-center gap-2 text-sm text-ink-secondary">
                   <input
                     type="checkbox"
                     checked={separateBone}
                     onChange={(e) => setSeparateBone(e.target.checked)}
-                    className="h-3.5 w-3.5 rounded border-line-strong text-primary"
+                    className="h-4 w-4 rounded border-line-strong text-primary"
                   />
                   Slide femur cortex aside during explode
                 </label>
@@ -353,14 +404,14 @@ export const SimulatorView: React.FC<Props> = ({
 
               <div className="space-y-2 border-t border-line pt-3 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0">
                 <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-1.5 text-xs font-semibold text-ink">
-                    <Scissors className="h-3.5 w-3.5 text-accent" /> Canal cross-section
+                  <span className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+                    <Scissors className="h-4 w-4 text-accent" /> Canal cross-section
                   </span>
                   {crossSectionPct > 0 && (
                     <button
                       type="button"
                       onClick={() => setCrossSectionPct(0)}
-                      className="text-xs font-medium text-primary hover:underline"
+                      className="text-sm font-medium text-primary hover:underline"
                     >
                       Full bone
                     </button>
@@ -380,7 +431,7 @@ export const SimulatorView: React.FC<Props> = ({
             </div>
 
             {/* Layer Toggles */}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-3 text-xs font-medium text-ink-secondary">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-3 text-sm font-medium text-ink-secondary">
               {[
                 { label: "Bone", checked: showBone, set: setShowBone },
                 { label: "Implant", checked: showImplant, set: setShowImplant },
@@ -396,7 +447,7 @@ export const SimulatorView: React.FC<Props> = ({
                     type="checkbox"
                     checked={t.checked}
                     onChange={(e) => t.set(e.target.checked)}
-                    className="h-3.5 w-3.5 rounded border-line-strong text-primary focus:ring-primary/40"
+                    className="h-4 w-4 rounded border-line-strong text-primary focus:ring-primary/40"
                   />
                   {t.label}
                 </label>
@@ -433,22 +484,36 @@ export const SimulatorView: React.FC<Props> = ({
           )}
         </div>
 
-        {/* Surgical Simulator Inspector */}
-        <div className="space-y-4 lg:col-span-5">
-          <Card>
+        {/* Surgical Simulator Inspector - Enhanced */}
+        {presentationMode && inspectorOpen && (
+          <button
+            type="button"
+            aria-label="Close controls"
+            onClick={() => setInspectorOpen(false)}
+            className="fixed inset-0 z-30 cursor-default bg-ink/40 backdrop-blur-sm"
+          />
+        )}
+        <div
+          className={`space-y-4 ${presentationMode ? "" : "lg:col-span-5"} ${
+            presentationMode && inspectorOpen
+              ? "fixed inset-y-0 right-0 z-40 w-full max-w-md overflow-y-auto border-l border-line bg-surface p-5 shadow-2xl lg:w-[420px]"
+              : presentationMode
+                ? "hidden"
+                : ""
+          }`}
+        >
+          <Card className="bg-gradient-to-br from-surface via-surface to-primary-soft/30 border-primary/20 shadow-card-hover">
             <div className="mb-4 flex items-start justify-between gap-2">
               <div>
                 <h2 className="text-base font-semibold text-ink">Pre-op implant fit controls</h2>
-                <div className="text-xs text-ink-secondary">
-                  Approximate, demo-grade · Adjust size, alignment & placement
-                </div>
+                <div className="text-sm text-ink-secondary">Approximate, demo-grade · Adjust size, alignment &amp; placement</div>
               </div>
               <button
                 type="button"
                 onClick={resetAlignment}
-                className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary-soft"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-sm font-medium text-primary hover:bg-primary-soft"
               >
-                <RotateCcw className="h-3.5 w-3.5" /> Reset
+                <RotateCcw className="h-4 w-4" /> Reset
               </button>
             </div>
 
@@ -464,10 +529,10 @@ export const SimulatorView: React.FC<Props> = ({
                       key={sid}
                       type="button"
                       onClick={() => onChangeParams({ ...simParams, size_id: sid })}
-                      className={`rounded-lg border px-2.5 py-2 font-mono text-xs font-medium transition-colors ${
+                      className={`rounded-lg border px-2.5 py-2.5 font-mono text-sm font-semibold transition-all ${
                         active
-                          ? "border-primary bg-primary-soft font-semibold text-primary"
-                          : "border-line bg-surface text-ink-secondary hover:border-line-strong hover:text-ink"
+                          ? "border-primary bg-primary-soft font-bold text-primary shadow-sm"
+                          : "border-line bg-surface text-ink-secondary hover:border-line-strong hover:text-ink hover:bg-subtle"
                       }`}
                     >
                       Size {String(sid).padStart(2, "0")} {isPrimary ? "★" : ""}
@@ -480,7 +545,7 @@ export const SimulatorView: React.FC<Props> = ({
                   aria-label="Implant stem size"
                   value={simParams.size_id}
                   onChange={(e) => onChangeParams({ ...simParams, size_id: Number(e.target.value) })}
-                  className="rounded-lg border border-line bg-surface px-2.5 py-2 text-xs text-ink focus:border-primary focus:outline-none"
+                  className="rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink focus:border-primary focus:outline-none"
                 >
                   {catalog.map((c) => (
                     <option key={c.size_id} value={c.size_id}>
@@ -494,7 +559,7 @@ export const SimulatorView: React.FC<Props> = ({
                   onChange={(e) =>
                     onChangeParams({ ...simParams, neck_offset_mode: e.target.value as "standard" | "high" })
                   }
-                  className="rounded-lg border border-line bg-surface px-2.5 py-2 text-xs text-ink focus:border-primary focus:outline-none"
+                  className="rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink focus:border-primary focus:outline-none"
                 >
                   <option value="standard">Standard neck offset</option>
                   <option value="high">High offset (+4 mm)</option>
@@ -502,71 +567,114 @@ export const SimulatorView: React.FC<Props> = ({
               </div>
             </div>
 
-            {/* Grouped Sliders: Alignment */}
-            <div className="space-y-3.5 border-t border-line pt-4">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
-                <Compass className="h-3.5 w-3.5 text-primary" />
-                <span>Alignment</span>
-              </div>
-              <Slider
-                label="Varus / valgus tilt"
-                value={simParams.varus_valgus_deg}
-                min={-6}
-                max={6}
-                step={0.5}
-                unit="°"
-                ticks={[-6, 0, 6]}
-                formatValue={(v) => v.toFixed(1)}
-                onChange={(val) => onChangeParams({ ...simParams, varus_valgus_deg: val })}
-              />
-              <Slider
-                label="Femoral anteversion"
-                value={simParams.anteversion_deg}
-                min={-10}
-                max={30}
-                step={1}
-                unit="°"
-                ticks={[-10, 10, 30]}
-                formatValue={(v) => v.toFixed(0)}
-                onChange={(val) => onChangeParams({ ...simParams, anteversion_deg: val })}
-              />
+            {/* Section Tabs */}
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 bg-subtle p-1 rounded-xl">
+              {renderSectionTab("alignment", "Alignment", <Compass className="h-3.5 w-3.5" />)}
+              {renderSectionTab("placement", "Placement", <MoveVertical className="h-3.5 w-3.5" />)}
+              {renderSectionTab("layers", "Visualization", <Layers className="h-3.5 w-3.5" />)}
             </div>
 
-            {/* Grouped Sliders: Placement */}
-            <div className="mt-4 space-y-3.5 border-t border-line pt-4">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
-                <MoveVertical className="h-3.5 w-3.5 text-accent" />
-                <span>Placement</span>
+            {/* Grouped Sliders: Alignment */}
+            {activeSection === "alignment" && (
+              <div className="space-y-3.5 border-t border-line pt-4 animate-in fade-in slide-in-from-top-1 duration-200">
+                <div className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+                  <Compass className="h-3.5 w-3.5 text-primary" />
+                  <span>Alignment</span>
+                </div>
+                <Slider
+                  label="Varus / valgus tilt"
+                  value={simParams.varus_valgus_deg}
+                  min={-6}
+                  max={6}
+                  step={0.5}
+                  unit="°"
+                  ticks={[-6, 0, 6]}
+                  formatValue={(v) => v.toFixed(1)}
+                  onChange={(val) => onChangeParams({ ...simParams, varus_valgus_deg: val })}
+                />
+                <Slider
+                  label="Femoral anteversion"
+                  value={simParams.anteversion_deg}
+                  min={-10}
+                  max={30}
+                  step={1}
+                  unit="°"
+                  ticks={[-10, 10, 30]}
+                  formatValue={(v) => v.toFixed(0)}
+                  onChange={(val) => onChangeParams({ ...simParams, anteversion_deg: val })}
+                />
               </div>
-              <Slider
-                label="Axial seating depth"
-                value={simParams.seating_offset_mm}
-                min={-8}
-                max={8}
-                step={0.5}
-                unit="mm"
-                ticks={[-8, 0, 8]}
-                formatValue={(v) => v.toFixed(1)}
-                onChange={(val) => onChangeParams({ ...simParams, seating_offset_mm: val })}
-              />
-              <Slider
-                label="Osteotomy resection height"
-                value={simParams.osteotomy_height_mm}
-                min={-6}
-                max={6}
-                step={0.5}
-                unit="mm"
-                ticks={[-6, 0, 6]}
-                formatValue={(v) => v.toFixed(1)}
-                onChange={(val) => onChangeParams({ ...simParams, osteotomy_height_mm: val })}
-              />
-            </div>
+            )}
+
+            {/* Grouped Sliders: Placement */}
+            {activeSection === "placement" && (
+              <div className="mt-4 space-y-3.5 border-t border-line pt-4 animate-in fade-in slide-in-from-top-1 duration-200">
+                <div className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+                  <MoveVertical className="h-3.5 w-3.5 text-accent" />
+                  <span>Placement</span>
+                </div>
+                <Slider
+                  label="Axial seating depth"
+                  value={simParams.seating_offset_mm}
+                  min={-8}
+                  max={8}
+                  step={0.5}
+                  unit="mm"
+                  ticks={[-8, 0, 8]}
+                  formatValue={(v) => v.toFixed(1)}
+                  onChange={(val) => onChangeParams({ ...simParams, seating_offset_mm: val })}
+                />
+                <Slider
+                  label="Osteotomy resection height"
+                  value={simParams.osteotomy_height_mm}
+                  min={-6}
+                  max={6}
+                  step={0.5}
+                  unit="mm"
+                  ticks={[-6, 0, 6]}
+                  formatValue={(v) => v.toFixed(1)}
+                  onChange={(val) => onChangeParams({ ...simParams, osteotomy_height_mm: val })}
+                />
+              </div>
+            )}
+
+            {/* Layers Visualization Controls */}
+            {activeSection === "layers" && (
+              <div className="mt-4 space-y-3 border-t border-line pt-4 animate-in fade-in slide-in-from-top-1 duration-200">
+                <div className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+                  <Layers className="h-3.5 w-3.5 text-primary" />
+                  <span>Layer Visibility</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-medium text-ink-secondary">
+                  {[
+                    { label: "Bone", checked: showBone, set: setShowBone },
+                    { label: "Implant", checked: showImplant, set: setShowImplant },
+                    { label: "Callouts", checked: showCallouts, set: setShowCallouts },
+                    { label: "Clearance heatmap", checked: showClearanceHeatmap, set: setShowClearanceHeatmap },
+                    { label: "mm overlay", checked: showMeasurements, set: setShowMeasurements },
+                    { label: "Osteotomy plane", checked: showOsteotomy, set: setShowOsteotomy },
+                    { label: "Head sphere", checked: showSphere, set: setShowSphere },
+                    { label: "Axes", checked: showAxes, set: setShowAxes },
+                  ].map((t) => (
+                    <label key={t.label} className="flex cursor-pointer items-center gap-1.5">
+                      <input
+                        type="checkbox"
+                        checked={t.checked}
+                        onChange={(e) => t.set(e.target.checked)}
+                        className="h-3.5 w-3.5 rounded border-line-strong text-primary focus:ring-primary/40"
+                      />
+                      {t.label}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Warnings & Save CTA */}
             {simulation && (
               <div className="mt-4 space-y-3 border-t border-line pt-4">
                 {simulation.clearance_warnings.length > 0 && (
-                  <div className="space-y-1.5 rounded-lg border border-warning/30 bg-warning-soft p-3 text-xs text-ink">
+                  <div className="space-y-2 rounded-lg border border-warning/30 bg-warning-soft p-3.5 text-sm leading-relaxed text-ink">
                     {simulation.clearance_warnings.map((w, i) => (
                       <div key={i} className="flex items-start gap-2">
                         {simulation.status === "CORTICAL_BREACH_RISK" ? (
@@ -584,13 +692,13 @@ export const SimulatorView: React.FC<Props> = ({
                   type="button"
                   onClick={handleSave}
                   disabled={simLoading}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-accent/90 disabled:opacity-50"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-accent to-teal-500 px-5 py-3 text-sm font-semibold text-white shadow-glow transition-all hover:from-teal-500 hover:to-accent disabled:opacity-50"
                 >
                   <Save className="h-4 w-4" />
-                  Verify & save pre-op plan
+                  Verify &amp; save pre-op plan
                 </button>
                 {saveMessage && (
-                  <div className="flex items-center gap-1.5 text-xs font-medium text-success">
+                  <div className="flex items-center gap-1.5 text-sm font-medium text-success">
                     <CheckCircle2 className="h-4 w-4" /> {saveMessage}
                   </div>
                 )}
@@ -599,9 +707,9 @@ export const SimulatorView: React.FC<Props> = ({
           </Card>
 
           {savedSimulations.length > 0 && (
-            <Card padding="sm">
-              <div className="mb-2 text-xs font-semibold text-ink">Saved pre-op simulation plans</div>
-              <div className="max-h-36 space-y-1.5 overflow-y-auto font-mono text-xs">
+            <Card padding="sm" className="bg-gradient-to-br from-surface via-surface to-accent-soft/30 border-accent/20">
+              <div className="mb-2 text-sm font-semibold text-ink">Saved pre-op simulation plans</div>
+              <div className="max-h-36 space-y-1.5 overflow-y-auto font-mono text-sm">
                 {savedSimulations.map((s) => (
                   <div
                     key={s.id}
@@ -611,7 +719,7 @@ export const SimulatorView: React.FC<Props> = ({
                       Size {String(s.implant_size_id).padStart(2, "0")} · VV {s.varus_valgus_deg}° · Ant{" "}
                       {s.anteversion_deg}°
                     </span>
-                    <span className="font-sans text-xs font-medium text-primary">{s.fit_status}</span>
+                    <span className="font-sans text-sm font-medium text-primary">{s.fit_status}</span>
                   </div>
                 ))}
               </div>

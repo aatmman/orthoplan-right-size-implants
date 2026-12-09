@@ -33,12 +33,12 @@ export const Slider: React.FC<SliderProps> = ({
   const defaultTicks = ticks ?? [min, (min + max) / 2, max];
 
   return (
-    <div className={`space-y-1.5 ${className}`}>
+    <div className={`space-y-2 ${className}`}>
       <div className="flex items-center justify-between gap-2">
-        <label htmlFor={id} className="text-xs font-medium text-ink">
+        <label htmlFor={id} className="text-sm font-semibold text-ink">
           {label}
         </label>
-        <span className="inline-flex items-center rounded-md border border-primary/20 bg-primary-soft px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-primary">
+        <span className="inline-flex items-center rounded-lg border border-primary/20 bg-primary-soft px-2.5 py-1 font-mono text-sm font-bold tabular-nums text-primary">
           {formatted}
           {unit ? ` ${unit}` : ""}
         </span>
@@ -69,7 +69,7 @@ export const Slider: React.FC<SliderProps> = ({
         ))}
       </div>
 
-      {helper && <p className="text-xs text-ink-secondary">{helper}</p>}
+      {helper && <p className="text-sm leading-relaxed text-ink-secondary">{helper}</p>}
     </div>
   );
 };

@@ -1,0 +1,247 @@
+{
+  "spec": {
+    "name": "sample_ct_totalseg_femur",
+    "head_diameter_mm": 43.5,
+    "neck_shaft_angle_deg": 134.0,
+    "neck_length_mm": 44.0,
+    "canal_width_mm": 12.4,
+    "canal_width_distal_mm": 9.6,
+    "cortical_thickness_mm": 4.6,
+    "shaft_outer_diam_mm": 24.0,
+    "shaft_outer_diam_distal_mm": 18.5,
+    "shaft_length_mm": 150.0,
+    "greater_trochanter_mm": 32.0,
+    "lesser_trochanter_mm": 19.0,
+    "head_offset_mm": -2.5,
+    "seed": 29
+  },
+  "head_center_mm": [
+    13.758,
+    2.223,
+    123.862
+  ],
+  "head_diameter_mm": 43.5,
+  "neck_shaft_angle_deg": 134.0,
+  "neck_junction_mm": [
+    -14.756,
+    -3.838,
+    93.297
+  ],
+  "neck_length_mm": 44.0,
+  "canal_width_mm_at_metaphysis": 12.4,
+  "outer_diameter_mm_at_metaphysis": 24.0,
+  "z_floor_mm": 0.0,
+  "z_span_mm": 146.044,
+  "profile": [
+    {
+      "z": 0.0,
+      "canal_diameter_mm": 9.6,
+      "outer_diameter_mm": 18.5
+    },
+    {
+      "z": 3.651,
+      "canal_diameter_mm": 9.6,
+      "outer_diameter_mm": 18.5516
+    },
+    {
+      "z": 7.302,
+      "canal_diameter_mm": 9.6,
+      "outer_diameter_mm": 18.5898
+    },
+    {
+      "z": 10.953,
+      "canal_diameter_mm": 9.6,
+      "outer_diameter_mm": 18.6241
+    },
+    {
+      "z": 14.604,
+      "canal_diameter_mm": 9.6,
+      "outer_diameter_mm": 18.6563
+    },
+    {
+      "z": 18.256,
+      "canal_diameter_mm": 9.6,
+      "outer_diameter_mm": 18.6868
+    },
+    {
+      "z": 21.907,
+      "canal_diameter_mm": 9.6,
+      "outer_diameter_mm": 18.7162
+    },
+    {
+      "z": 25.558,
+      "canal_diameter_mm": 9.9325,
+      "outer_diameter_mm": 19.0155
+    },
+    {
+      "z": 29.209,
+      "canal_diameter_mm": 10.2458,
+      "outer_diameter_mm": 19.3578
+    },
+    {
+      "z": 32.86,
+      "canal_diameter_mm": 10.4649,
+      "outer_diameter_mm": 19.6609
+    },
+    {
+      "z": 36.511,
+      "canal_diameter_mm": 10.6456,
+      "outer_diameter_mm": 19.8456
+    },
+    {
+      "z": 40.162,
+      "canal_diameter_mm": 10.8038,
+      "outer_diameter_mm": 20.0038
+    },
+    {
+      "z": 43.813,
+      "canal_diameter_mm": 10.9465,
+      "outer_diameter_mm": 20.1465
+    },
+    {
+      "z": 47.464,
+      "canal_diameter_mm": 11.0777,
+      "outer_diameter_mm": 20.2777
+    },
+    {
+      "z": 51.115,
+      "canal_diameter_mm": 11.2001,
+      "outer_diameter_mm": 20.4001
+    },
+    {
+      "z": 54.767,
+      "canal_diameter_mm": 11.3152,
+      "outer_diameter_mm": 20.5152
+    },
+    {
+      "z": 58.418,
+      "canal_diameter_mm": 11.4243,
+      "outer_diameter_mm": 20.6243
+    },
+    {
+      "z": 62.069,
+      "canal_diameter_mm": 11.5284,
+      "outer_diameter_mm": 20.7284
+    },
+    {
+      "z": 65.72,
+      "canal_diameter_mm": 11.628,
+      "outer_diameter_mm": 20.828
+    },
+    {
+      "z": 69.371,
+      "canal_diameter_mm": 11.7237,
+      "outer_diameter_mm": 20.9237
+    },
+    {
+      "z": 73.022,
+      "canal_diameter_mm": 11.8161,
+      "outer_diameter_mm": 21.0161
+    },
+    {
+      "z": 76.673,
+      "canal_diameter_mm": 11.9054,
+      "outer_diameter_mm": 21.1054
+    },
+    {
+      "z": 80.324,
+      "canal_diameter_mm": 11.992,
+      "outer_diameter_mm": 21.192
+    },
+    {
+      "z": 83.975,
+      "canal_diameter_mm": 12.0761,
+      "outer_diameter_mm": 21.2761
+    },
+    {
+      "z": 87.626,
+      "canal_diameter_mm": 0.0,
+      "outer_diameter_mm": 21.3579
+    },
+    {
+      "z": 91.278,
+      "canal_diameter_mm": 0.0,
+      "outer_diameter_mm": 21.4376
+    },
+    {
+      "z": 94.929,
+      "canal_diameter_mm": 0.0,
+      "outer_diameter_mm": 21.5154
+    },
+    {
+      "z": 98.58,
+      "canal_diameter_mm": 0.0,
+      "outer_diameter_mm": 21.5914
+    },
+    {
+      "z": 102.231,
+      "canal_diameter_mm": 0.0,
+      "outer_diameter_mm": 22.1575
+    },
+    {
+      "z": 105.882,
+      "canal_diameter_mm": 0.0,
+      "outer_diameter_mm": 22.6358
+    },
+    {
+      "z": 109.533,
+      "canal_diameter_mm": 0.0,
+      "outer_diameter_mm": 23.0874
+    },
+    {
+      "z": 113.184,
+      "canal_diameter_mm": 0.0,
+      "outer_diameter_mm": 23.5327
+    },
+    {
+      "z": 116.835,
+      "canal_diameter_mm": 0.0,
+      "outer_diameter_mm": 23.9797
+    },
+    {
+      "z": 120.486,
+      "canal_diameter_mm": 0.0,
+      "outer_diameter_mm": 24.0
+    },
+    {
+      "z": 124.138,
+      "canal_diameter_mm": 0.0,
+      "outer_diameter_mm": 24.0
+    },
+    {
+      "z": 127.789,
+      "canal_diameter_mm": 0.0,
+      "outer_diameter_mm": 24.0
+    },
+    {
+      "z": 131.44,
+      "canal_diameter_mm": 0.0,
+      "outer_diameter_mm": 24.0
+    },
+    {
+      "z": 135.091,
+      "canal_diameter_mm": 0.0,
+      "outer_diameter_mm": 24.0
+    },
+    {
+      "z": 138.742,
+      "canal_diameter_mm": 0.0,
+      "outer_diameter_mm": 24.0
+    },
+    {
+      "z": 142.393,
+      "canal_diameter_mm": 0.0,
+      "outer_diameter_mm": 24.0
+    },
+    {
+      "z": 146.044,
+      "canal_diameter_mm": 0.0,
+      "outer_diameter_mm": 24.0
+    }
+  ],
+  "femoral_anteversion_deg": 12.0,
+  "mesh_watertight": true,
+  "mesh_volume_mm3": 102496.9,
+  "mesh_vertices": 6727,
+  "mesh_faces": 13446
+}

@@ -41,11 +41,11 @@ export const InfoBanner: React.FC<InfoBannerProps> = ({
   const s = BANNER_STYLES[tone];
   return (
     <div
-      className={`flex flex-col gap-3 rounded-card border px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between ${s.wrapper} ${className}`}
+      className={`flex flex-col gap-3 rounded-card border px-4 py-3.5 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-5 ${s.wrapper} ${className}`}
     >
-      <div className="flex items-start gap-2.5">
+      <div className="flex items-start gap-3">
         <div className="mt-0.5">{s.icon}</div>
-        <div className="leading-relaxed text-ink-secondary">
+        <div className="text-[0.9375rem] leading-relaxed text-ink-secondary">
           {title && <span className="font-semibold text-ink">{title} </span>}
           {children}
         </div>

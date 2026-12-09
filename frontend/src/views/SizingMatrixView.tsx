@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ArrowLeftRight } from "lucide-react";
+import { ArrowLeftRight, TrendingDown, Zap, Search, Target } from "lucide-react";
 import { RecommendationHero } from "../components/RecommendationHero";
 import { Badge, Card } from "../components/ui";
 import type { CatalogItem, FemurMeasurements, SizePrediction } from "../types";
@@ -62,9 +62,11 @@ export const SizingMatrixView: React.FC<Props> = ({ measurements, prediction, ca
   const recIdx = catalog.findIndex((c) => c.size_id === prediction.predicted_size_id);
   const selIdx = catalog.findIndex((c) => c.size_id === selectedSizeId);
 
+  const inBracket = (sizeId: number) => prediction.margin_sizes.includes(sizeId);
+
   return (
     <div className="space-y-5">
-      {/* Recommendation Hero */}
+      {/* Recommendation Hero - Enhanced */}
       <RecommendationHero
         measurements={measurements}
         prediction={prediction}
@@ -77,16 +79,21 @@ export const SizingMatrixView: React.FC<Props> = ({ measurements, prediction, ca
       />
 
       <div className="grid gap-5 lg:grid-cols-12">
-        {/* Patient vs Catalog SVG Chart */}
-        <Card className="lg:col-span-7">
+        {/* Patient vs Catalog SVG Chart - Enhanced */}
+        <Card className="lg:col-span-7 bg-gradient-to-br from-surface via-surface to-primary-soft/30 border-primary/20 shadow-card-hover">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-base font-semibold text-ink">Patient vs. catalog morphometry</h2>
-              <p className="text-xs text-ink-secondary">
-                Comparing patient anatomy against {selectedItem.size_label} (synthetic catalog)
-              </p>
+            <div className="flex items-center gap-2">
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                <Target className="h-4 w-4" />
+              </div>
+              <div>
+                <h2 className="text-base font-semibold text-ink">Patient vs. catalog morphometry</h2>
+                <p className="text-sm text-ink-secondary">
+                  Comparing patient anatomy against <strong className="text-ink">{selectedItem.size_label}</strong> (synthetic catalog)
+                </p>
+              </div>
             </div>
-            <div className="flex items-center gap-3 text-xs">
+            <div className="flex items-center gap-3 text-sm">
               <span className="flex items-center gap-1.5 text-ink-secondary">
                 <span className="h-2.5 w-2.5 rounded-sm bg-primary" /> Patient
               </span>
@@ -101,24 +108,32 @@ export const SizingMatrixView: React.FC<Props> = ({ measurements, prediction, ca
               const pPct = Math.min(100, (m.patient / m.max) * 100);
               const cPct = Math.min(100, (m.catalog / m.max) * 100);
               const delta = m.patient - m.catalog;
+              const isGoodFit = Math.abs(delta) < (m.max * 0.05);
               return (
                 <div key={m.label} className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs">
+                  <div className="flex items-center justify-between text-sm">
                     <span className="font-medium text-ink">{m.label}</span>
-                    <span className="font-mono tabular-nums text-ink-secondary">
-                      Patient {m.patient.toFixed(1)}
-                      {m.unit} vs {m.catalog.toFixed(1)}
-                      {m.unit} (Δ {delta >= 0 ? "+" : ""}
-                      {delta.toFixed(1)}
-                      {m.unit})
+                    <span className={`flex items-center gap-1.5 font-mono tabular-nums ${isGoodFit ? "text-accent" : "text-ink-secondary"}`}>
+                      <span>Patient {m.patient.toFixed(1)} {m.unit}</span>
+                      <span className="text-primary font-bold">vs</span>
+                      <span>{m.catalog.toFixed(1)} {m.unit}</span>
+                      <span className={delta >= 0 ? "text-warning" : "text-primary"}>
+                        (Δ {delta >= 0 ? "+" : ""}{delta.toFixed(1)} {m.unit})
+                      </span>
                     </span>
                   </div>
                   <div className="space-y-1">
-                    <div className="h-2.5 w-full overflow-hidden rounded-full bg-subtle">
-                      <div className="h-full rounded-full bg-primary transition-all duration-300" style={{ width: `${pPct}%` }} />
+                    <div className="flex items-center gap-2 h-2.5">
+                      <div className="flex-1 overflow-hidden rounded-full bg-subtle">
+                        <div className="h-full rounded-full bg-primary transition-all duration-300" style={{ width: `${pPct}%` }} />
+                      </div>
+                      <span className="w-20 text-right text-xs font-mono text-primary">Patient</span>
                     </div>
-                    <div className="h-2.5 w-full overflow-hidden rounded-full bg-subtle">
-                      <div className="h-full rounded-full bg-accent transition-all duration-300" style={{ width: `${cPct}%` }} />
+                    <div className="flex items-center gap-2 h-2.5">
+                      <div className="flex-1 overflow-hidden rounded-full bg-subtle">
+                        <div className="h-full rounded-full bg-accent transition-all duration-300" style={{ width: `${cPct}%` }} />
+                      </div>
+                      <span className="w-20 text-right text-xs font-mono text-accent">Catalog</span>
                     </div>
                   </div>
                 </div>
@@ -126,53 +141,88 @@ export const SizingMatrixView: React.FC<Props> = ({ measurements, prediction, ca
             })}
           </div>
 
-          {/* 30-Size Canal Width Curve */}
+          {/* 30-Size Canal Width Curve - Enhanced */}
           {catalog.length > 0 && (
             <div className="mt-5 border-t border-line pt-4">
-              <div className="mb-2 flex items-center justify-between text-xs">
-                <span className="font-medium text-ink">Canal width across 30-size catalog</span>
+              <div className="mb-2 flex items-center justify-between text-sm">
+                <span className="flex items-center gap-1.5 font-medium text-ink">
+                  <Zap className="h-3.5 w-3.5 text-accent" />
+                  Canal width across 30-size catalog
+                </span>
                 <span className="font-mono tabular-nums text-primary">
                   Patient: {measurements.canal_width_mm.toFixed(1)} mm
                 </span>
               </div>
-              <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full overflow-visible rounded-lg bg-subtle/40">
-                <line
-                  x1={padX}
-                  x2={svgW - padX}
-                  y1={patientY}
-                  y2={patientY}
-                  stroke="var(--color-primary)"
-                  strokeDasharray="4 4"
-                  strokeWidth="1.5"
-                />
-                <polyline fill="none" stroke="var(--color-accent)" strokeWidth="2.5" points={curvePoints} />
-                {recIdx >= 0 && (
-                  <circle
-                    cx={toX(recIdx)}
-                    cy={toY(catalog[recIdx].canal_width_mm)}
-                    r="5"
-                    fill="var(--color-accent)"
-                    stroke="#ffffff"
-                    strokeWidth="2"
+              <div className="relative rounded-lg border border-line bg-subtle/40 overflow-hidden">
+                <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-auto overflow-visible">
+                  {/* Patient reference line */}
+                  <line
+                    x1={padX}
+                    x2={svgW - padX}
+                    y1={patientY}
+                    y2={patientY}
+                    stroke="var(--color-primary)"
+                    strokeDasharray="4 4"
+                    strokeWidth="1.5"
                   />
-                )}
-                {selIdx >= 0 && selIdx !== recIdx && (
-                  <circle
-                    cx={toX(selIdx)}
-                    cy={toY(catalog[selIdx].canal_width_mm)}
-                    r="5"
-                    fill="var(--color-primary)"
-                    stroke="#ffffff"
-                    strokeWidth="2"
-                  />
-                )}
-              </svg>
+                  {/* Catalog curve */}
+                  <polyline fill="none" stroke="var(--color-accent)" strokeWidth="2.5" points={curvePoints} />
+                  {/* Recommended size marker */}
+                  {recIdx >= 0 && (
+                    <>
+                      <circle
+                        cx={toX(recIdx)}
+                        cy={toY(catalog[recIdx].canal_width_mm)}
+                        r="6"
+                        fill="var(--color-accent)"
+                        stroke="#ffffff"
+                        strokeWidth="2"
+                      />
+                      <text
+                        x={toX(recIdx)}
+                        y={toY(catalog[recIdx].canal_width_mm) - 12}
+                        textAnchor="middle"
+                        className="text-xs font-bold text-accent"
+                      >
+                        ★ AI Pick
+                      </text>
+                    </>
+                  )}
+                  {/* Selected size marker */}
+                  {selIdx >= 0 && selIdx !== recIdx && (
+                    <circle
+                      cx={toX(selIdx)}
+                      cy={toY(catalog[selIdx].canal_width_mm)}
+                      r="6"
+                      fill="var(--color-primary)"
+                      stroke="#ffffff"
+                      strokeWidth="2"
+                    />
+                  )}
+                  {/* Patient horizontal line label */}
+                  <text
+                    x={padX + 4}
+                    y={patientY - 4}
+                    className="text-xs font-medium text-primary"
+                  >
+                    Patient canal width
+                  </text>
+                </svg>
+                {/* Size index labels at bottom */}
+                <div className="flex justify-between px-2 text-xs text-ink-muted font-mono">
+                  <span>Size 1</span>
+                  <span>Size 8</span>
+                  <span>Size 15</span>
+                  <span>Size 22</span>
+                  <span>Size 30</span>
+                </div>
+              </div>
             </div>
           )}
         </Card>
 
-        {/* Compare Two Sizes Side Panel */}
-        <Card className="lg:col-span-5">
+        {/* Compare Two Sizes Side Panel - Enhanced */}
+        <Card className="lg:col-span-5 bg-gradient-to-br from-surface via-surface to-accent-soft/30 border-accent/20">
           <div className="mb-3 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <ArrowLeftRight className="h-4 w-4 text-primary" />
@@ -183,11 +233,11 @@ export const SizingMatrixView: React.FC<Props> = ({ measurements, prediction, ca
 
           <div className="mb-4 grid grid-cols-2 gap-2.5">
             <div>
-              <label className="mb-1 block text-xs font-medium text-ink-secondary">Size A (baseline)</label>
+              <label className="mb-1.5 block text-sm font-medium text-ink-secondary">Size A (baseline)</label>
               <select
                 value={compareSizeA}
                 onChange={(e) => setCompareSizeA(Number(e.target.value))}
-                className="w-full rounded-lg border border-line bg-surface px-2.5 py-2 text-xs font-medium text-ink focus:border-primary focus:outline-none"
+                className="w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm font-medium text-ink focus:border-primary focus:outline-none"
               >
                 {catalog.map((c) => (
                   <option key={c.size_id} value={c.size_id}>
@@ -197,11 +247,11 @@ export const SizingMatrixView: React.FC<Props> = ({ measurements, prediction, ca
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-ink-secondary">Size B (candidate)</label>
+              <label className="mb-1.5 block text-sm font-medium text-ink-secondary">Size B (candidate)</label>
               <select
                 value={compareSizeB}
                 onChange={(e) => setCompareSizeB(Number(e.target.value))}
-                className="w-full rounded-lg border border-line bg-surface px-2.5 py-2 text-xs font-medium text-ink focus:border-primary focus:outline-none"
+                className="w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm font-medium text-ink focus:border-primary focus:outline-none"
               >
                 {catalog.map((c) => (
                   <option key={c.size_id} value={c.size_id}>
@@ -212,14 +262,14 @@ export const SizingMatrixView: React.FC<Props> = ({ measurements, prediction, ca
             </div>
           </div>
 
-          <div className="overflow-hidden rounded-lg border border-line">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-line bg-subtle text-xs font-medium text-ink-secondary">
+          <div className="overflow-hidden rounded-lg border border-line bg-subtle/40">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-line bg-subtle text-xs font-semibold uppercase tracking-wide text-ink-secondary">
                 <tr>
                   <th className="px-3 py-2">Dimension</th>
-                  <th className="px-3 py-2">{itemA.size_label}</th>
-                  <th className="px-3 py-2">{itemB.size_label}</th>
-                  <th className="px-3 py-2">Diff</th>
+                  <th className="px-3 py-2 text-center">{itemA.size_label}</th>
+                  <th className="px-3 py-2 text-center">{itemB.size_label}</th>
+                  <th className="px-3 py-2 text-center">Diff</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line font-mono tabular-nums">
@@ -232,14 +282,16 @@ export const SizingMatrixView: React.FC<Props> = ({ measurements, prediction, ca
                   { label: "Offset", a: itemA.offset_mm, b: itemB.offset_mm, unit: "mm" },
                 ].map((r) => {
                   const diff = r.b - r.a;
+                  const isSignificant = Math.abs(diff) > 1;
                   return (
-                    <tr key={r.label}>
+                    <tr key={r.label} className={isSignificant ? "bg-primary-soft/30" : ""}>
                       <td className="px-3 py-2 font-sans font-medium text-ink">{r.label}</td>
-                      <td className="px-3 py-2 text-ink">{r.a}{r.unit}</td>
-                      <td className="px-3 py-2 text-primary">{r.b}{r.unit}</td>
-                      <td className="px-3 py-2 text-ink-secondary">
+                      <td className="px-3 py-2 text-center text-ink">{r.a}{r.unit}</td>
+                      <td className="px-3 py-2 text-center text-primary font-medium">{r.b}{r.unit}</td>
+                      <td className="px-3 py-2 text-center text-ink-secondary font-medium">
                         {diff >= 0 ? "+" : ""}
                         {diff.toFixed(1)}
+                        {r.unit}
                       </td>
                     </tr>
                   );
@@ -250,18 +302,26 @@ export const SizingMatrixView: React.FC<Props> = ({ measurements, prediction, ca
         </Card>
       </div>
 
-      {/* Interactive 30-Size Catalog Table */}
-      <Card>
+      {/* Interactive 30-Size Catalog Table - Enhanced */}
+      <Card className="bg-gradient-to-br from-surface via-surface to-emerald-50/30 border-emerald-200 shadow-card-hover">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-base font-semibold text-ink">30-size parametric stem catalog (synthetic)</h2>
-            <p className="text-xs text-ink-secondary">Click any row to inspect it in the chart and comparison panel above</p>
+          <div className="flex items-center gap-2">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600">
+              <Search className="h-4 w-4" />
+            </div>
+            <div>
+              <h2 className="text-base font-semibold text-ink">30-size parametric stem catalog (synthetic)</h2>
+              <p className="text-sm text-ink-secondary">Click any row to inspect it in the chart and comparison panel above</p>
+            </div>
           </div>
-          <Badge tone="primary">±1 bracket highlighted</Badge>
+          <div className="flex items-center gap-2">
+            <Badge tone="primary">±1 bracket highlighted</Badge>
+            <Badge tone="accent">AI recommended ★</Badge>
+          </div>
         </div>
         <div className="max-h-72 overflow-auto rounded-lg border border-line">
-          <table className="w-full text-left text-xs">
-            <thead className="sticky top-0 border-b border-line bg-subtle text-xs font-medium text-ink-secondary">
+          <table className="w-full text-left text-sm">
+            <thead className="sticky top-0 border-b border-line bg-subtle text-xs font-semibold uppercase tracking-wide text-ink-secondary">
               <tr>
                 <th className="px-3 py-2">Size</th>
                 <th className="px-3 py-2">Head Ø</th>
@@ -276,6 +336,7 @@ export const SizingMatrixView: React.FC<Props> = ({ measurements, prediction, ca
               {catalog.map((row) => {
                 const inSet = prediction.margin_sizes.includes(row.size_id);
                 const isSelected = row.size_id === selectedSizeId;
+                const isAIRecommended = row.size_id === prediction.predicted_size_id;
                 return (
                   <tr
                     key={row.size_id}
@@ -283,16 +344,16 @@ export const SizingMatrixView: React.FC<Props> = ({ measurements, prediction, ca
                       setSelectedSizeId(row.size_id);
                       setCompareSizeB(row.size_id);
                     }}
-                    className={`cursor-pointer transition-colors ${
+                    className={`cursor-pointer transition-all duration-150 ${
                       isSelected
                         ? "bg-primary-soft font-semibold text-primary"
                         : inSet
-                          ? "bg-accent-soft/60 text-ink hover:bg-accent-soft"
-                          : "text-ink-secondary hover:bg-subtle/60"
+                        ? "bg-accent-soft/60 text-ink hover:bg-accent-soft"
+                        : "text-ink-secondary hover:bg-subtle/60"
                     }`}
                   >
                     <td className="px-3 py-2 font-semibold text-ink">
-                      {row.size_label} {row.size_id === prediction.predicted_size_id ? "★" : ""}
+                      {row.size_label} {isAIRecommended && <span className="ml-1 text-amber-500">★</span>}
                     </td>
                     <td className="px-3 py-2">{row.head_diameter_mm} mm</td>
                     <td className="px-3 py-2">{row.neck_shaft_angle_deg}°</td>

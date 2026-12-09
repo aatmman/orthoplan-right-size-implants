@@ -49,6 +49,9 @@ class FemurMeasurements:
     neck_junction: tuple[float, float, float]
     quality: MeshQualityReport
     label: str = DEMO_MEASUREMENT_LABEL
+    #: True when the medullary canal was measured directly from the endosteal
+    #: wall; False when it was inferred from outer cortical diameter.
+    canal_measured_directly: bool = False
 
 
 class BaseAnatomyMeasurer(ABC):
@@ -162,24 +165,315 @@ def _fit_sphere_least_squares(points: np.ndarray) -> tuple[np.ndarray, float]:
     return center, float(np.sqrt(radius_sq))
 
 
-def _fit_sphere_trimmed(points: np.ndarray) -> tuple[np.ndarray, float, float]:
-    """2-pass MAD-trimmed least-squares sphere fit resistant to mesh outliers."""
-    center, radius = _fit_sphere_least_squares(points)
+def _refine_sphere_trimmed(
+    points: np.ndarray,
+    center: np.ndarray,
+    radius: float,
+    keep_fraction: float = 0.70,
+    iterations: int = 12,
+) -> tuple[np.ndarray, float, float]:
+    """
+    Refine a sphere estimate with a trimmed (robust) least-squares fit.
+
+    A rough head estimate is close enough that the femoral head's surface
+    vertices form a clearly separated cluster in residual space. We repeatedly
+    keep the best-fitting `keep_fraction` of the points and re-fit an
+    algebraic sphere to them. This converges onto the head even though the
+    neck and trochanters are in the same point cloud.
+
+    Returns (center, radius, rmse over the retained inliers).
+    """
+    n = len(points)
+    if n < 12:
+        return center, radius, float("inf")
+
+    center = np.asarray(center, dtype=np.float64).copy()
+    radius = float(radius)
+    n_keep = max(8, int(keep_fraction * n))
+
+    for _ in range(iterations):
+        dists = np.linalg.norm(points - center, axis=1)
+        residuals = np.abs(dists - radius)
+        keep = np.argsort(residuals)[:n_keep]
+        try:
+            new_center, new_radius = _fit_sphere_least_squares(points[keep])
+        except (ValueError, np.linalg.LinAlgError):
+            break
+        if not np.all(np.isfinite(new_center)) or new_radius <= 0:
+            break
+        converged = (
+            float(np.linalg.norm(new_center - center)) < 1e-4
+            and abs(new_radius - radius) < 1e-4
+        )
+        center, radius = new_center, new_radius
+        if converged:
+            break
+
     dists = np.linalg.norm(points - center, axis=1)
     residuals = np.abs(dists - radius)
-    med = float(np.median(residuals))
-    mad = float(np.median(np.abs(residuals - med)))
-    threshold = max(1.2, med + 2.0 * 1.4826 * mad)
-    inliers = points[residuals <= threshold]
-
-    if len(inliers) >= max(12, int(0.4 * len(points))):
-        center, radius = _fit_sphere_least_squares(inliers)
-        inlier_res = np.abs(np.linalg.norm(inliers - center, axis=1) - radius)
-    else:
-        inlier_res = residuals
-
-    rmse = float(np.sqrt(np.mean(inlier_res ** 2)))
+    keep = np.argsort(residuals)[:n_keep]
+    rmse = float(np.sqrt(np.mean((dists[keep] - radius) ** 2)))
     return center, radius, rmse
+
+
+def _fit_sphere_dominant(
+    points: np.ndarray, iterations: int = 5, keep_fraction: float = 0.55
+) -> tuple[np.ndarray, float, float]:
+    """
+    Robustly fit the *dominant* sphere in a point cloud.
+
+    The proximal femur contains one dominant sphere (the femoral head) plus
+    concave surfaces (neck, trochanters) that bias a plain least-squares fit.
+    We fit, discard the worst-fitting fraction of points, and refit - converging
+    onto the spherical head.
+    """
+    if len(points) < 12:
+        return _fit_sphere_trimmed(points)
+
+    working = points
+    center = np.zeros(3)
+    radius = 0.0
+    for _ in range(iterations):
+        center, radius = _fit_sphere_least_squares(working)
+        dists = np.linalg.norm(working - center, axis=1)
+        residuals = np.abs(dists - radius)
+        n_keep = max(12, int(keep_fraction * len(working)))
+        # Keep the best-fitting points (smallest radial residual).
+        order = np.argsort(residuals)
+        working = working[order[:n_keep]]
+        if len(working) <= 12:
+            break
+
+    center, radius = _fit_sphere_least_squares(working)
+    dists = np.linalg.norm(working - center, axis=1)
+    rmse = float(np.sqrt(np.mean((dists - radius) ** 2)))
+    return center, radius, rmse
+
+
+def head_radius_scale(prox_pts: np.ndarray, anchor: np.ndarray) -> float:
+    """Rough characteristic radius of the proximal region, used to set search windows."""
+    if len(prox_pts) < 2:
+        return 20.0
+    spread = float(np.percentile(np.linalg.norm(prox_pts - anchor, axis=1), 90))
+    return max(8.0, spread)
+
+
+def _fit_sphere_along_axis(
+    anchor: np.ndarray,
+    axis: np.ndarray,
+    points: np.ndarray,
+    r_min: float = 4.0,
+    r_max: float = 40.0,
+    samples: int = 260,
+    tol: float = 1.1,
+) -> tuple[np.ndarray, float, float]:
+    """
+    Find the sphere that touches `anchor` and is centred along `axis`.
+
+    The femoral head is the most medial surface of the proximal femur, so its
+    sphere centre lies exactly `R` millimetres back along the medial axis from
+    that extreme point. We therefore do a 1-D search over the radius and score
+    each hypothesis by how many mesh vertices land on it. This is far more
+    stable than a generic sphere fit, which happily locks onto the locally
+    spherical trochanteric bumps instead.
+    """
+    axis = axis / max(1e-9, float(np.linalg.norm(axis)))
+    best = (-1.0, np.zeros(3), 0.0)
+
+    for r in np.linspace(r_min, r_max, samples):
+        center = anchor - axis * r
+        dists = np.linalg.norm(points - center, axis=1)
+        count = int(np.sum(np.abs(dists - r) <= tol))
+        # Prefer more support, then a larger (more anatomical) head.
+        score = count + 0.35 * r
+        if score > best[0]:
+            best = (score, center, float(r))
+
+    _, center, radius = best
+    dists = np.linalg.norm(points - center, axis=1)
+    inliers = points[np.abs(dists - radius) <= tol * 2.0]
+    if len(inliers) >= 12:
+        center, radius, rmse = _fit_sphere_trimmed(inliers)
+    else:
+        rmse = float(
+            np.sqrt(np.mean((np.abs(dists - radius) <= tol) ** 2))
+        ) if len(dists) else 0.0
+    return center, radius, rmse
+
+
+def _fit_sphere_ransac(
+    points: np.ndarray,
+    tol: float = 1.0,
+    r_min: float | None = None,
+    r_max: float | None = None,
+    iterations: int = 600,
+    seed: int = 12345,
+) -> tuple[np.ndarray, float, float]:
+    """
+    RANSAC sphere fit that isolates the dominant spherical landmark.
+
+    A plain least-squares fit on the proximal femur is dragged off-centre by
+    the concave neck and trochanter surfaces. RANSAC instead hypothesises
+    spheres from minimal 4-point sets and keeps the hypothesis with the most
+    inliers, which reliably locks onto the femoral head. `r_min`/`r_max` bound
+    the plausible anatomical radius.
+    """
+    n = len(points)
+    if n < 12:
+        return _fit_sphere_trimmed(points)
+
+    rng = np.random.default_rng(seed)
+    best_center = np.zeros(3)
+    best_radius = 0.0
+    best_inliers = np.zeros(n, dtype=bool)
+    best_score = -1.0
+
+    for _ in range(iterations):
+        idx = rng.choice(n, size=4, replace=False)
+        try:
+            center, radius = _fit_sphere_least_squares(points[idx])
+        except (ValueError, np.linalg.LinAlgError):
+            continue
+        if not np.isfinite(radius) or radius <= 0:
+            continue
+        if r_min is not None and radius < r_min:
+            continue
+        if r_max is not None and radius > r_max:
+            continue
+
+        dists = np.linalg.norm(points - center, axis=1)
+        inliers = np.abs(dists - radius) <= tol
+        count = int(np.sum(inliers))
+        if count < 12:
+            continue
+
+        # Prefer hypotheses with more support; break ties toward a larger
+        # (more anatomical) head.
+        score = count + 0.6 * radius
+
+        if score > best_score:
+            best_score = score
+            best_center = center
+            best_radius = radius
+            best_inliers = inliers
+
+    if best_score < 0:
+        return _fit_sphere_dominant(points)
+
+    # Refine the centre only, holding the radius fixed.
+    #
+    # Re-solving for centre *and* radius on a partial spherical cap is badly
+    # conditioned and can diverge to a huge sphere, so we instead move the
+    # centre to the mean of the implied surface directions. This is stable.
+    inlier_pts = points[best_inliers]
+    if len(inlier_pts) >= 6:
+        vecs = inlier_pts - best_center
+        norms = np.linalg.norm(vecs, axis=1)
+        good = norms > 1e-6
+        if np.any(good):
+            unit = vecs[good] / norms[good][:, None]
+            refined = best_center + best_radius * np.mean(unit, axis=0)
+            if np.all(np.isfinite(refined)):
+                best_center = refined
+
+    dists = np.linalg.norm(points - best_center, axis=1)
+    residuals = np.abs(dists - best_radius)
+    rmse = float(np.sqrt(np.mean(residuals[best_inliers] ** 2))) if np.any(best_inliers) else 0.0
+
+    return best_center, best_radius, rmse
+
+
+def _section_wall_radii(
+    section_polygons: list, tol: float = 1.5
+) -> tuple[float, float] | None:
+    """
+    Extract (inner_radius, outer_radius) from cross-section polygons.
+
+    A plane cut through a cortical shell produces an annular region: the
+    exterior ring is the periosteal (outer) surface and the interior ring is
+    the endosteal (canal) surface. Working from the polygon topology is far
+    more reliable than histogram-ing the raw section vertices, which mixes
+    the two walls together.
+
+    Returns (inner_radius, outer_radius) or None for a solid cross-section.
+    """
+    best: tuple[float, float] | None = None
+
+    for poly in section_polygons:
+        try:
+            exterior = poly.exterior
+            if exterior is None:
+                continue
+            outer_area = float(exterior.area)
+            if outer_area <= 0:
+                continue
+            outer_r = float(np.sqrt(outer_area / np.pi))
+
+            interiors = list(poly.interiors)
+            if not interiors:
+                continue
+            # The canal is the largest interior ring.
+            hole = max(interiors, key=lambda ring: float(ring.area))
+            hole_area = float(hole.area)
+            if hole_area <= 0:
+                continue
+            inner_r = float(np.sqrt(hole_area / np.pi))
+            if outer_r <= inner_r * 1.15:
+                continue
+            candidate = (inner_r, outer_r)
+            if best is None or (candidate[1] - candidate[0]) > (best[1] - best[0]):
+                best = candidate
+        except Exception:
+            continue
+
+    return best
+
+
+def _split_wall_radii(radii: np.ndarray) -> tuple[float, float] | None:
+    """
+    Split cross-section radii into (inner, outer) wall radii for a hollow bone.
+
+    A plane cut through a cortical shell produces two concentric rings: the
+    endosteal (canal) wall at small radius and the periosteal (outer) wall at
+    large radius. Returns None when the section looks solid (single ring).
+    """
+    if len(radii) < 12:
+        return None
+
+    srt = np.sort(radii)
+    # Look for a sustained gap in the sorted radii that separates two rings.
+    diffs = np.diff(srt)
+    n = len(diffs)
+    # Ignore the outermost 10% (the flat cut faces) and innermost 5%.
+    lo_i, hi_i = int(n * 0.05), int(n * 0.90)
+    window = diffs[lo_i:hi_i]
+    if len(window) == 0:
+        return None
+
+    gap_idx = int(np.argmax(window))
+    gap = float(window[gap_idx])
+    gap_pos = lo_i + gap_idx
+
+    span = float(srt[-1] - srt[0])
+    if span <= 1e-6:
+        return None
+    # Require the gap to be a meaningful fraction of the radial span.
+    if gap < 0.16 * span:
+        return None
+
+    inner = srt[: gap_pos + 1]
+    outer = srt[gap_pos + 1 :]
+    if len(inner) < 4 or len(outer) < 4:
+        return None
+
+    inner_r = float(np.median(inner))
+    # The outer wall is often only partially captured by the section (boolean
+    # meshes split the cut into several rings), so a median would understate
+    # it. Use a high percentile of the whole section instead.
+    outer_r = float(np.percentile(radii, 95))
+    if outer_r <= inner_r * 1.15:
+        return None
+    return inner_r, outer_r
 
 
 def _fit_line_pca(points: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -209,6 +503,346 @@ def _closest_point_between_lines(
     return p1 + t1 * d1, p2 + t2 * d2
 
 
+def _radius_profile(vertices: np.ndarray, origin: np.ndarray, axis: np.ndarray, n_bins: int = 48):
+    """Cross-sectional radius profile along the long axis."""
+    proj = _dot_rows(vertices - origin, axis)
+    lo, hi = float(proj.min()), float(proj.max())
+    edges = np.linspace(lo, hi, n_bins + 1)
+    radii = np.full(n_bins, np.nan)
+    for i in range(n_bins):
+        upper = proj <= edges[i + 1] if i == n_bins - 1 else proj < edges[i + 1]
+        sel = vertices[(proj >= edges[i]) & upper]
+        if len(sel) < 8:
+            continue
+        c = np.mean(sel, axis=0)
+        rel = sel - c
+        perp = rel - np.outer(_dot_rows(rel, axis), axis)
+        radii[i] = float(np.median(np.linalg.norm(perp, axis=1)))
+    return proj, edges, radii
+
+
+def _longest_slim_run(radii: np.ndarray, factor: float = 1.55, pad: float = 1.0) -> np.ndarray:
+    """Indices of the longest contiguous run of bins with radius <= threshold."""
+    finite = radii[np.isfinite(radii)]
+    if len(finite) < 6:
+        return np.array([], dtype=int)
+    base = float(np.nanpercentile(radii, 30))
+    thr = base * factor + pad
+    runs, cur = [], []
+    for i, r in enumerate(radii):
+        if not np.isfinite(r):
+            cur.append(i)
+            continue
+        if r <= thr:
+            cur.append(i)
+        else:
+            if cur:
+                runs.append(cur)
+            cur = []
+    if cur:
+        runs.append(cur)
+    if not runs:
+        return np.array([], dtype=int)
+    return np.array(max(runs, key=len), dtype=int)
+
+
+def _bulky_runs(radii: np.ndarray, thr: float) -> list[list[int]]:
+    """Contiguous runs of bins with radius > threshold (flare regions)."""
+    runs, cur = [], []
+    for i, r in enumerate(radii):
+        if np.isfinite(r) and r > thr:
+            cur.append(i)
+        else:
+            if cur:
+                runs.append(cur)
+            cur = []
+    if cur:
+        runs.append(cur)
+    return runs
+
+
+def _estimate_shaft_axis(
+    vertices: np.ndarray, n_bins: int = 48, iterations: int = 6
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """
+    Robustly estimate the femoral shaft axis and the proximal region mask.
+
+    Finding the shaft is harder than it looks. The proximal femur contains the
+    femoral head - a large sphere offset medially by roughly half the neck
+    shaft angle - which skews a naive principal-axis fit badly. Nor is
+    "narrowest end" a safe cue: the very top of the femoral head is itself a
+    narrow cap.
+
+    Strategy:
+    1. Iterative refinement: profile cross-sectional radius along the long axis;
+       the diaphysis is a long, near-constant-radius tube, so the shaft is the
+       contiguous run of slim bins starting at the distal end. Refit the axis by
+       PCA on the shaft band, repeat.
+    2. Proximal region = everything beyond the bulky flare at the metaphyseal
+       end of the shaft band (not a fixed percentile). This cleanly includes the
+       neck and head while excluding the diaphysis.
+    """
+    _, axis = _fit_line_pca(vertices)
+    origin = np.mean(vertices, axis=0)
+
+    for _ in range(iterations):
+        proj, edges, radii = _radius_profile(vertices, origin, axis, n_bins)
+        sb = _longest_slim_run(radii)
+        if len(sb) == 0:
+            break
+        lo_b, hi_b = edges[sb.min()], edges[sb.max() + 1]
+        band = vertices[(proj >= lo_b) & (proj <= hi_b)]
+        if len(band) < 40:
+            break
+        new_origin, new_axis = _fit_line_pca(band)
+        new_axis = new_axis / np.linalg.norm(new_axis)
+        if float(np.dot(new_axis, axis)) < 0:
+            new_axis = -new_axis
+        shift = float(np.linalg.norm(new_axis - axis))
+        origin, axis = new_origin, new_axis
+        if shift < 1e-4:
+            break
+
+    # Orient axis from distal to proximal (high projection = proximal).
+    proj = _dot_rows(vertices - origin, axis)
+    s_min, s_max = float(proj.min()), float(proj.max())
+
+    # Proximal mask: flare-based (bulky bins adjacent to the shaft band).
+    proj2, edges2, radii2 = _radius_profile(vertices, origin, axis, n_bins)
+    shaft_r = float(np.nanpercentile(radii2, 30))
+    thr = shaft_r * 1.45
+
+    # Decide which end is proximal by comparing bulk.
+    quarter = max(1, len(vertices) // 4)
+    order = np.argsort(proj2)
+    low, high = order[:quarter], order[-quarter:]
+
+    def _spread(idx):
+        sel = vertices[idx]
+        rel = sel - np.mean(sel, axis=0)
+        perp = rel - np.outer(_dot_rows(rel, axis), axis)
+        return float(np.percentile(np.linalg.norm(perp, axis=1), 90))
+
+    proximal_is_high = _spread(high) > _spread(low)
+    runs = _bulky_runs(radii2, thr)
+    if not runs:
+        prox_mask = proj2 >= s_min + 0.65 * (s_max - s_min) if proximal_is_high else proj2 <= s_max - 0.65 * (s_max - s_min)
+        return origin, axis, prox_mask
+
+    if proximal_is_high:
+        run = max(runs, key=lambda rr: rr[-1])
+        s_cut = edges2[run[0]]
+        prox_mask = proj2 >= s_cut
+    else:
+        run = min(runs, key=lambda rr: rr[0])
+        s_cut = edges2[run[-1] + 1]
+        prox_mask = proj2 <= s_cut
+
+    # Fallback if the mask is tiny.
+    if int(np.sum(prox_mask)) < 60:
+        prox_mask = proj2 >= s_min + 0.65 * (s_max - s_min) if proximal_is_high else proj2 <= s_max - 0.65 * (s_max - s_min)
+
+    return origin, axis, prox_mask
+
+
+def _fit_sphere_along_axis(
+    anchor: np.ndarray,
+    axis: np.ndarray,
+    points: np.ndarray,
+    r_min: float = 4.0,
+    r_max: float = 40.0,
+    samples: int = 300,
+    tol: float = 1.0,
+) -> tuple[np.ndarray, float, float, int]:
+    """
+    Find the sphere that touches `anchor` and is centred along `axis`.
+
+    Returns (center, radius, rmse, support).
+    """
+    axis = axis / max(1e-9, float(np.linalg.norm(axis)))
+    best = (-1.0, np.zeros(3), 0.0, 0)
+
+    for r in np.linspace(r_min, r_max, samples):
+        center = anchor - axis * r
+        dists = np.linalg.norm(points - center, axis=1)
+        count = int(np.sum(np.abs(dists - r) <= tol))
+        # Prefer more support; break ties toward a larger (more anatomical) head.
+        score = count + 0.25 * r
+        if score > best[0]:
+            best = (score, center, float(r), count)
+
+    _, center, radius, support = best
+    dists = np.linalg.norm(points - center, axis=1)
+    inliers = np.abs(dists - radius) <= tol * 2.0
+    if np.any(inliers):
+        # Stable refinement: move the centre to the mean implied surface point,
+        # holding the radius fixed (re-solving both is ill-conditioned).
+        vecs = points[inliers] - center
+        norms = np.linalg.norm(vecs, axis=1)
+        good = norms > 1e-6
+        if np.any(good):
+            unit = vecs[good] / norms[good][:, None]
+            refined = center + radius * np.mean(unit, axis=0)
+            if np.all(np.isfinite(refined)):
+                center = refined
+        dists = np.linalg.norm(points - center, axis=1)
+        rmse = float(np.sqrt(np.mean((dists[inliers] - radius) ** 2)))
+    else:
+        rmse = float("inf")
+
+    return center, radius, rmse, support
+
+
+def _detect_femoral_head(
+    prox_pts: np.ndarray,
+    shaft_dir: np.ndarray,
+    mesh_longest: float,
+) -> tuple[np.ndarray, float, float]:
+    """
+    Locate the femoral head sphere in the proximal region.
+
+    Strategy:
+      1. Decompose the proximal region into the two axes perpendicular to the
+         shaft. The medial-lateral axis is the one with the larger spread
+         (the head and the greater trochanter sit on opposite sides of it);
+         the anterior-posterior axis is the tighter one.
+      2. For each of the four candidate medial directions, take the extreme
+         point along it and run a 1-D radius search for the sphere centred
+         back along that direction.
+      3. Keep the hypothesis with the most support.
+      4. Polish the winning hypothesis with a trimmed (robust) least-squares
+         refit. The coarse search is accurate to a couple of millimetres; the
+         trimmed refit snaps onto the head's true sphere.
+
+    Returns (center, radius, rmse).
+    """
+    if len(prox_pts) < 12:
+        raise ValueError("Insufficient proximal vertices to identify femoral head.")
+
+    # Perpendicular PCA decomposition of the proximal region.
+    rel = prox_pts - np.mean(prox_pts, axis=0)
+    perp = rel - np.outer(_dot_rows(rel, shaft_dir), shaft_dir)
+    _, _, vt = np.linalg.svd(np.ascontiguousarray(perp), full_matrices=False)
+    e1 = vt[0]
+    e2 = vt[1]
+
+    spread1 = float(np.percentile(np.abs(_dot_rows(perp, e1)), 95))
+    spread2 = float(np.percentile(np.abs(_dot_rows(perp, e2)), 95))
+    # The medial-lateral axis is the wider one.
+    ml_axis = e1 if spread1 >= spread2 else e2
+
+    r_lo = max(6.0, 0.09 * mesh_longest)
+    r_hi = max(r_lo + 2.0, 0.28 * mesh_longest)
+
+    best = None
+    for axis in (ml_axis, -ml_axis, e2, -e2):
+        proj = _dot_rows(perp, axis)
+        anchor = prox_pts[int(np.argmax(proj))]
+        center, radius, rmse, support = _fit_sphere_along_axis(
+            anchor, axis, prox_pts, r_min=r_lo, r_max=r_hi, tol=0.9
+        )
+        if support < 40:
+            continue
+        # Prefer support, then a tighter fit.
+        score = support - 40.0 * rmse
+        if best is None or score > best[0]:
+            best = (score, center, radius, rmse)
+
+    if best is None:
+        center, radius, rmse = _fit_sphere_ransac(
+            prox_pts, tol=max(0.6, 0.005 * mesh_longest)
+        )
+    else:
+        _, center, radius, rmse = best
+
+    # Polish: the femoral head is the dominant spherical surface in the
+    # proximal region, so a trimmed least-squares refit locks onto it.
+    return _refine_sphere_trimmed(prox_pts, center, radius, keep_fraction=0.70)
+
+
+def _refine_head_inliers(vertices: np.ndarray, c: np.ndarray, r: float, iters: int = 3):
+    """Refine head sphere on inliers from the full mesh."""
+    for _ in range(iters):
+        d = np.linalg.norm(vertices - c, axis=1)
+        inl = np.abs(d - r) <= max(0.8, 0.05 * r)
+        if np.sum(inl) < 40:
+            break
+        c2, r2 = _fit_sphere_least_squares(vertices[inl])
+        if not np.all(np.isfinite(c2)) or r2 <= 0:
+            break
+        if np.linalg.norm(c2 - c) < 1e-4 and abs(r2 - r) < 1e-4:
+            c, r = c2, r2
+            break
+        c, r = c2, r2
+    d = np.linalg.norm(vertices - c, axis=1)
+    inl = np.abs(d - r) <= max(0.8, 0.05 * r)
+    rmse = float(np.sqrt(np.mean((d[inl] - r) ** 2))) if np.any(inl) else float("nan")
+    return c, r, rmse, int(inl.sum())
+
+
+def _head_neck_contact_loop(mesh: trimesh.Trimesh, C: np.ndarray, R: float, margin: float = 0.35):
+    """Vertices of the loop where the head patch meets the rest of the bone."""
+    V = np.asarray(mesh.vertices)
+    F = np.asarray(mesh.faces)
+    d = np.linalg.norm(V - C, axis=1)
+    head_v = d <= R + margin
+    head_f = head_v[F].all(axis=1)
+
+    adj = np.asarray(mesh.face_adjacency)
+    diff = head_f[adj[:, 0]] != head_f[adj[:, 1]]
+    edges = adj[diff]
+
+    pts = []
+    for a, b in edges:
+        shared = np.intersect1d(F[a], F[b])
+        pts.extend(V[shared])
+    return np.unique(np.asarray(pts, dtype=np.float64), axis=0)
+
+
+def _ransac_plane(points: np.ndarray, iterations: int = 800, tol: float = 0.6, seed: int = 7):
+    """RANSAC plane fit returning (centre, normal, inlier_mask)."""
+    rng = np.random.default_rng(seed)
+    n = len(points)
+    best = None
+    for _ in range(iterations):
+        idx = rng.choice(n, size=3, replace=False)
+        p0, p1, p2 = points[idx]
+        nvec = np.cross(p1 - p0, p2 - p0)
+        norm = np.linalg.norm(nvec)
+        if norm < 1e-9:
+            continue
+        nvec = nvec / norm
+        dist = np.abs((points - p0) @ nvec)
+        inl = dist <= tol
+        count = int(inl.sum())
+        if best is None or count > best[0]:
+            best = (count, nvec, inl)
+    if best is None:
+        return None, None, None
+    _, nvec, inl = best
+    # Refine with SVD on the inliers.
+    P = points[inl]
+    centre = P.mean(axis=0)
+    _, _, vt = np.linalg.svd(P - centre, full_matrices=False)
+    nvec = vt[2] / np.linalg.norm(vt[2])
+    dist = np.abs((points - centre) @ nvec)
+    inl = dist <= tol
+    return centre, nvec, inl
+
+
+def _neck_directions(C: np.ndarray, origin: np.ndarray, axis: np.ndarray, angles: np.ndarray):
+    """Unit neck directions in the plane spanned by the shaft axis and head centre."""
+    rel = C - origin
+    axial = float(rel @ axis)
+    perp = rel - axial * axis
+    u = perp / np.linalg.norm(perp)
+    out = []
+    for th in angles:
+        n = np.cos(th) * u + np.sin(th) * axis
+        out.append(n / np.linalg.norm(n))
+    return out
+
+
 class FemurHipMeasurer(BaseAnatomyMeasurer):
     """Approximate, demo-grade geometric measurer for proximal/full femur meshes."""
 
@@ -217,125 +851,79 @@ class FemurHipMeasurer(BaseAnatomyMeasurer):
 
     def measure(self, mesh: trimesh.Trimesh, quality: MeshQualityReport) -> FemurMeasurements:
         vertices = np.ascontiguousarray(mesh.vertices, dtype=np.float64)
-        _, pc1 = _fit_line_pca(vertices)
 
-        proj = _dot_rows(vertices, pc1)
-        span = float(proj.max() - proj.min())
-        if span <= 1e-6:
-            raise ValueError("Mesh has zero longitudinal extent.")
-
-        # Determine which end of pc1 is proximal vs distal shaft.
-        # The distal shaft end has a narrower cross-sectional spread perpendicular
-        # to pc1 than the proximal head + trochanter flare.
-        low_pts = vertices[proj <= proj.min() + 0.28 * span]
-        high_pts = vertices[proj >= proj.max() - 0.28 * span]
-
-        def _perp_spread(pts: np.ndarray) -> float:
-            if len(pts) < 6:
-                return 0.0
-            rel = pts - np.mean(pts, axis=0)
-            perp = rel - np.outer(_dot_rows(rel, pc1), pc1)
-            return float(np.percentile(np.linalg.norm(perp, axis=1), 90))
-
-        shaft_dir = pc1.copy()
-        if _perp_spread(low_pts) > _perp_spread(high_pts):
-            shaft_dir = -shaft_dir
-
-        # Fit initial shaft line on the narrower 10%-42% distal shaft band
-        d_proj = _dot_rows(vertices, shaft_dir)
-        d_min, d_span = float(d_proj.min()), float(d_proj.max() - d_proj.min())
-        shaft_band = (d_proj >= d_min + 0.08 * d_span) & (d_proj <= d_min + 0.42 * d_span)
-        shaft_pts = vertices[shaft_band] if np.sum(shaft_band) >= 20 else low_pts
-        shaft_origin, refined_dir = _fit_line_pca(shaft_pts)
-        if np.dot(refined_dir, shaft_dir) < 0:
-            refined_dir = -refined_dir
-        shaft_dir = refined_dir
-
-        # One refinement pass along the cleaner shaft_dir
-        s_proj = _dot_rows(vertices - shaft_origin, shaft_dir)
-        s_min, s_max = float(s_proj.min()), float(s_proj.max())
-        s_span = s_max - s_min
-        shaft_band = (s_proj >= s_min + 0.08 * s_span) & (s_proj <= s_min + 0.42 * s_span)
-        if np.sum(shaft_band) >= 20:
-            shaft_origin, refined_dir = _fit_line_pca(vertices[shaft_band])
-            if np.dot(refined_dir, shaft_dir) < 0:
-                refined_dir = -refined_dir
-            shaft_dir = refined_dir
-
-        s_proj = _dot_rows(vertices - shaft_origin, shaft_dir)
-        s_min, s_max = float(s_proj.min()), float(s_proj.max())
-        s_span = s_max - s_min
-
-        # Proximal region (top 40% along shaft axis)
-        prox_mask = s_proj >= s_min + 0.60 * s_span
+        # --- Shaft axis + proximal region (flare-based) -------------------
+        shaft_origin, shaft_dir, prox_mask = _estimate_shaft_axis(vertices)
         prox_pts = vertices[prox_mask]
         if len(prox_pts) < 30:
             raise ValueError("Insufficient proximal vertices to identify femoral head.")
 
-        # Medial direction: vector from shaft axis to centroid of proximal asymmetry
-        prox_rel = prox_pts - shaft_origin
-        prox_perp = prox_rel - np.outer(_dot_rows(prox_rel, shaft_dir), shaft_dir)
-        medial_raw = np.mean(prox_perp, axis=0)
-        if np.linalg.norm(medial_raw) < 1e-6:
-            _, medial_raw = _fit_line_pca(prox_perp)
-        medial_dir = medial_raw / np.linalg.norm(medial_raw)
+        s_proj = _dot_rows(vertices - shaft_origin, shaft_dir)
+        s_min, s_max = float(s_proj.min()), float(s_proj.max())
+        s_span = s_max - s_min
 
-        # Isolate femoral head region: vertices far in +medial_dir within proximal region
-        m_proj = _dot_rows(prox_perp, medial_dir)
-        m_thresh = float(np.quantile(m_proj, 0.68))
-        head_candidates = prox_pts[m_proj >= m_thresh]
-        if len(head_candidates) < 20:
-            head_candidates = prox_pts[m_proj >= float(np.median(m_proj))]
-
-        head_center, head_radius, sphere_rmse = _fit_sphere_trimmed(head_candidates)
+        # --- Femoral head detection (coarse on proximal 34%, then refine on full mesh) ---
+        mesh_longest = float(np.linalg.norm(vertices.max(axis=0) - vertices.min(axis=0)))
+        top_mask = s_proj >= s_max - 0.34 * s_span
+        head_center, head_radius, sphere_rmse = _detect_femoral_head(
+            vertices[top_mask], shaft_dir, mesh_longest
+        )
         head_diameter_mm = float(2.0 * head_radius)
 
-        # Neck-shaft angle: locate the symmetric neck saddle cross-section
-        # perpendicular to the coarse head-to-shaft vector.
-        s_head = float(np.dot(head_center - shaft_origin, shaft_dir))
-        coarse_junc = shaft_origin + (s_head - 0.90 * head_radius) * shaft_dir
-        u_coarse = head_center - coarse_junc
-        u_coarse = u_coarse / max(float(np.linalg.norm(u_coarse)), 1e-6)
+        # Polish on full mesh inliers for maximum precision.
+        head_center, head_radius, sphere_rmse, _ = _refine_head_inliers(vertices, head_center, head_radius)
 
-        back_along = _dot_rows(head_center - prox_pts, u_coarse)
-        perp_to_neck = np.linalg.norm(
-            (head_center - prox_pts) - np.outer(back_along, u_coarse),
-            axis=1,
-        )
-        neck_mask = (
-            (back_along >= 0.90 * head_radius)
-            & (back_along <= 1.45 * head_radius)
-            & (perp_to_neck <= 0.95 * head_radius)
-        )
-        neck_pts = prox_pts[neck_mask]
-
-        if len(neck_pts) >= 10:
-            neck_centroid = np.mean(neck_pts, axis=0)
-            neck_vec_raw = head_center - neck_centroid
-            neck_norm = float(np.linalg.norm(neck_vec_raw))
-            if neck_norm > 1e-6:
-                neck_dir = neck_vec_raw / neck_norm
-                shaft_pt, _ = _closest_point_between_lines(shaft_origin, shaft_dir, head_center, neck_dir)
-                s_junc = float(np.dot(shaft_pt - shaft_origin, shaft_dir))
-                if not (s_min + 0.45 * s_span <= s_junc <= s_min + 0.92 * s_span):
-                    s_junc = float(np.dot(neck_centroid - shaft_origin, shaft_dir)) - 0.35 * head_radius
-                    shaft_pt = shaft_origin + s_junc * shaft_dir
-                neck_vec = head_center - shaft_pt
-            else:
-                shaft_pt = coarse_junc
-                neck_vec = head_center - shaft_pt
+        # Medial direction: from the shaft axis towards the femoral head.
+        head_rel = head_center - shaft_origin
+        head_perp = head_rel - float(head_rel @ shaft_dir) * shaft_dir
+        if float(np.linalg.norm(head_perp)) > 1e-6:
+            medial_dir = head_perp / np.linalg.norm(head_perp)
         else:
-            shaft_pt = coarse_junc
-            neck_vec = head_center - shaft_pt
+            medial_dir = np.array([0.0, 0.0, 0.0])
 
-        neck_unit = neck_vec / np.linalg.norm(neck_vec)
-        distal_shaft_unit = -shaft_dir
-        cos_angle = float(np.clip(np.dot(distal_shaft_unit, neck_unit), -1.0, 1.0))
-        neck_shaft_angle_deg = float(np.degrees(np.arccos(cos_angle)))
+        # --- Neck-shaft angle: head–neck contact plane ---
+        # The femoral head is a spherical cap; the boundary loop where the
+        # head patch meets the neck is a circle whose plane is perpendicular
+        # to the neck axis. We find that loop via face adjacency, fit a plane,
+        # and optionally constrain the normal to the shaft/head plane.
+        nsa_deg = 0.0
+        neck_junction = shaft_origin + (s_max - 0.7 * s_span) * shaft_dir  # fallback
 
-        # Canal width: multi-slice cortical span across 15% - 45% shaft region
+        pts = _head_neck_contact_loop(mesh, head_center, head_radius, margin=0.35)
+        if len(pts) >= 10:
+            centre, nvec, inl = _ransac_plane(pts)
+            if nvec is not None:
+                # Orient normal consistently with shaft (pointing from head to shaft).
+                if float(np.dot(nvec, shaft_dir)) < 0:
+                    nvec = -nvec
+                # NSA from the plane normal (angle between -shaft_dir and neck normal).
+                cos_angle = float(np.clip(np.dot(-shaft_dir, nvec), -1.0, 1.0))
+                nsa_plane = float(np.degrees(np.arccos(cos_angle)))
+
+                # 1-D constrained search in the shaft/head plane for robustness.
+                sel = pts[inl]
+                angles = np.radians(np.linspace(20.0, 80.0, 1201))
+                dirs = _neck_directions(head_center, shaft_origin, shaft_dir, angles)
+                best = None
+                for th, n in zip(angles, dirs):
+                    a = (sel - head_center) @ n
+                    var = float(np.var(a))
+                    if best is None or var < best[0]:
+                        best = (var, n)
+                n2 = best[1]
+                cos_angle2 = float(np.clip(np.dot(-shaft_dir, n2), -1.0, 1.0))
+                nsa_deg = float(np.degrees(np.arccos(cos_angle2)))
+
+                # Neck junction on the shaft axis at the plane intersection.
+                # Plane: (x - centre) · nvec = 0. Shaft: shaft_origin + t * shaft_dir.
+                t = float(np.dot(centre - shaft_origin, nvec) / np.dot(shaft_dir, nvec))
+                if np.isfinite(t) and s_min <= t <= s_max:
+                    neck_junction = shaft_origin + t * shaft_dir
+
+        # --- Canal width: cross-sectional analysis across the 15% - 45% shaft region ---
         slice_fracs = np.linspace(0.15, 0.45, 5)
-        cortical_diams: list[float] = []
+        outer_radii: list[float] = []
+        inner_radii: list[float] = []
         slab_half = max(2.0, 0.025 * s_span)
 
         for frac in slice_fracs:
@@ -355,29 +943,58 @@ class FemurHipMeasurer(BaseAnatomyMeasurer):
                 rel = slice_pts - np.mean(slice_pts, axis=0)
                 perp = rel - np.outer(_dot_rows(rel, shaft_dir), shaft_dir)
                 radii = np.linalg.norm(perp, axis=1)
-                cortical_diams.append(float(2.0 * np.median(radii)))
 
-        if not cortical_diams:
+                split = None
+                if section is not None:
+                    try:
+                        polygons, _ = section.to_2D()
+                        # trimesh >= 5 returns a Path2D here; older versions
+                        # return a plain list of polygons.
+                        if hasattr(polygons, "polygons_full"):
+                            polygons = polygons.polygons_full
+                        elif not isinstance(polygons, (list, tuple)):
+                            polygons = [polygons]
+                        split = _section_wall_radii(list(polygons))
+                    except Exception:
+                        split = None
+                if split is None:
+                    split = _split_wall_radii(radii)
+
+                if split is not None:
+                    inner_r, outer_r = split
+                    inner_radii.append(inner_r)
+                    outer_radii.append(outer_r)
+                else:
+                    outer_radii.append(float(np.median(radii)))
+
+        if not outer_radii:
             raise ValueError("Failed to sample diaphyseal cross-sections for canal width.")
 
-        cortical_outer_mm = float(np.median(cortical_diams))
-        canal_width_mm = float(cortical_outer_mm * self.ENDOSTEAL_TO_CORTICAL_RATIO)
+        cortical_outer_mm = float(2.0 * np.median(outer_radii))
+        if inner_radii:
+            # True medullary canal measured from the endosteal wall.
+            canal_width_mm = float(2.0 * np.median(inner_radii))
+            canal_measured_directly = True
+        else:
+            canal_width_mm = float(cortical_outer_mm * self.ENDOSTEAL_TO_CORTICAL_RATIO)
+            canal_measured_directly = False
 
         axis_start = shaft_origin + s_min * shaft_dir
         axis_end = shaft_origin + (s_min + 0.72 * s_span) * shaft_dir
 
         return FemurMeasurements(
             head_diameter_mm=round(head_diameter_mm, 2),
-            neck_shaft_angle_deg=round(neck_shaft_angle_deg, 2),
+            neck_shaft_angle_deg=round(nsa_deg, 2),
             canal_width_mm=round(canal_width_mm, 2),
             cortical_outer_diameter_mm=round(cortical_outer_mm, 2),
             sphere_fit_rmse_mm=round(sphere_rmse, 3),
             head_center=tuple(round(float(v), 3) for v in head_center),
             shaft_axis_start=tuple(round(float(v), 3) for v in axis_start),
             shaft_axis_end=tuple(round(float(v), 3) for v in axis_end),
-            neck_junction=tuple(round(float(v), 3) for v in shaft_pt),
+            neck_junction=tuple(round(float(v), 3) for v in neck_junction),
             quality=quality,
             label=DEMO_MEASUREMENT_LABEL,
+            canal_measured_directly=canal_measured_directly,
         )
 
 

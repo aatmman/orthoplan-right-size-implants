@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   Circle,
   Database,
+  Download,
   ExternalLink,
   FileBox,
   Image as ImageIcon,
@@ -11,20 +12,14 @@ import {
   X,
   ZoomIn,
   ZoomOut,
+  ChevronRight,
+  ShieldCheck,
+  Sparkles,
+  ArrowRight,
+  Box,
 } from "lucide-react";
-import { Badge, Card, InfoBanner } from "../components/ui";
+import { Badge, Card, InfoBanner, Skeleton } from "../components/ui";
 import type { CaseMeta } from "../types";
-
-interface Props {
-  cases: CaseMeta[];
-  activeMeta: CaseMeta | null;
-  apPreviewUrl: string;
-  latPreviewUrl: string;
-  onSelectCase: (caseId: string) => Promise<void>;
-  onUploadStl: (file: File) => Promise<void>;
-  onProceedToSimulator: () => void;
-  loading: boolean;
-}
 
 const REAL_DATASETS = [
   {
@@ -69,6 +64,7 @@ export const CaseImagingView: React.FC<Props> = ({
   const [isDragging, setIsDragging] = useState(false);
   const [zoomedImage, setZoomedImage] = useState<{ url: string; title: string } | null>(null);
   const [zoomScale, setZoomScale] = useState(1);
+  const [activeTab, setActiveTab] = useState<"bundles" | "upload" | "resources">("bundles");
 
   useEffect(() => {
     if (!zoomedImage) return;
@@ -109,179 +105,299 @@ export const CaseImagingView: React.FC<Props> = ({
   };
 
   const checklist = [
-    {
-      label: "3D femur mesh (.stl in mm) or precomputed bundle",
-      done: Boolean(activeMeta),
-    },
+    { label: "3D femur mesh (.stl in mm) or precomputed bundle", done: Boolean(activeMeta) },
     {
       label: "Biplanar AP + Lateral X-rays or CT/MRI source",
       done: Boolean(activeMeta && (activeMeta.source_views.length >= 2 || activeMeta.modality !== "single_xray")),
     },
-    {
-      label: "Automated morphometry & sizing ready",
-      done: Boolean(activeMeta),
-    },
+    { label: "Automated morphometry & sizing ready", done: Boolean(activeMeta) },
   ];
+
+  const renderTabButton = (id: "bundles" | "upload" | "resources", label: string, icon: React.ReactNode) => (
+    <button
+      type="button"
+      onClick={() => setActiveTab(id)}
+      className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition-all ${
+        activeTab === id
+          ? "bg-primary text-white shadow-sm"
+          : "text-ink-secondary hover:bg-subtle hover:text-ink"
+      }`}
+    >
+      {icon}
+      <span>{label}</span>
+    </button>
+  );
 
   return (
     <div className="space-y-5">
-      <InfoBanner
-        tone="warning"
-        title="Biplanar or volumetric imaging required:"
-        action={
+      {/* Context Banner */}
+      {!activeMeta && (
+        <InfoBanner
+          tone="warning"
+          title="Biplanar or volumetric imaging required:"
+          action={
+            <button
+              type="button"
+              onClick={onProceedToSimulator}
+              className="rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            >
+              <ArrowRight className="h-3.5 w-3.5 mr-1.5" />
+              Open 3D Simulator
+            </button>
+          }
+        >
+          3D bone reconstruction requires <strong>Biplanar X-rays (AP + Lateral)</strong> or <strong>CT/MRI</strong>.
+          True 3D geometry cannot be reconstructed from a single X-ray view.
+        </InfoBanner>
+      )}
+
+      {/* Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-1.5 bg-subtle p-1 rounded-xl">
+          {renderTabButton("bundles", "Demo Cases", <Database className="h-4 w-4" />)}
+          {renderTabButton("upload", "Upload Data", <Upload className="h-4 w-4" />)}
+          {renderTabButton("resources", "Real Datasets", <Download className="h-4 w-4" />)}
+        </div>
+        {activeMeta && (
           <button
             type="button"
             onClick={onProceedToSimulator}
-            className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-teal-500 px-5 py-2.5 text-sm font-semibold text-white shadow-glow transition-all hover:from-blue-500 hover:to-teal-400"
           >
-            Open 3D Pre-Op Simulator →
+            <ArrowRight className="h-3.5 w-3.5" />
+            <span>Proceed to 3D Simulator</span>
           </button>
-        }
-      >
-        3D bone reconstruction requires <strong>Biplanar X-rays (AP + Lateral)</strong> or <strong>CT/MRI</strong>.
-        True 3D geometry cannot be reconstructed from a single X-ray view.
-      </InfoBanner>
+        )}
+      </div>
 
       <div className="grid gap-5 lg:grid-cols-12">
+        {/* Main Content Area */}
         <div className="space-y-5 lg:col-span-7">
-          <Card>
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-semibold text-ink">Precomputed offline reconstruction bundles</h2>
-              <Badge tone="warning">Synthetic demo bundles</Badge>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {cases.map((c) => {
-                const isSelected = activeMeta?.case_id === c.case_id;
-                return (
-                  <button
-                    key={c.case_id}
-                    type="button"
-                    disabled={loading}
-                    onClick={() => onSelectCase(c.case_id)}
-                    className={`rounded-card border p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
-                      isSelected
-                        ? "border-primary bg-primary-soft shadow-sm"
-                        : "border-line bg-surface hover:border-line-strong hover:bg-subtle/60"
-                    }`}
+          {activeTab === "bundles" && (
+            <>
+              <Card className="bg-gradient-to-br from-surface via-surface to-primary-soft/40 border-primary/20 shadow-card-hover">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                      <Sparkles className="h-4 w-4" />
+                    </div>
+                    <h2 className="text-base font-semibold text-ink">Precomputed offline reconstruction bundles</h2>
+                  </div>
+                  <Badge tone="warning">Synthetic demo bundles</Badge>
+                </div>
+                {loading ? (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {[1, 2, 3, 4].map((i) => (
+                      <Skeleton key={i} className="h-28" />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {cases.map((c) => {
+                      const isSelected = activeMeta?.case_id === c.case_id;
+                      return (
+                        <button
+                          key={c.case_id}
+                          type="button"
+                          disabled={loading}
+                          onClick={() => onSelectCase(c.case_id)}
+                          className={`relative rounded-card border p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                            isSelected
+                              ? "border-primary bg-primary-soft shadow-sm"
+                              : "border-line bg-surface hover:border-line-strong hover:bg-subtle/60 hover:shadow-card-hover"
+                          }`}
+                        >
+                          {isSelected && (
+                            <div className="absolute -top-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-white">
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                            </div>
+                          )}
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-2.5">
+                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
+                                <FileBox className="h-4 w-4" />
+                              </div>
+                              <span className="font-mono text-sm font-semibold text-ink">{c.case_id}</span>
+                            </div>
+                          </div>
+                          <div className="mt-3 flex flex-wrap gap-1.5">
+                            <Badge tone="primary">{c.modality.replace("_", " ")}</Badge>
+                            <Badge tone="neutral">{c.source_views.join(" + ")}</Badge>
+                          </div>
+                          <div className="mt-2 truncate text-sm text-ink-secondary">{c.model_name}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </Card>
+
+              {activeMeta && (
+                <Card className="bg-gradient-to-br from-surface via-surface to-accent-soft/40 border-accent/20">
+                  <div className="mb-4 flex items-center gap-2">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                      <ShieldCheck className="h-4 w-4" />
+                    </div>
+                    <h2 className="text-base font-semibold text-ink">Case validation checklist</h2>
+                  </div>
+                  <ul className="space-y-2.5">
+                    {checklist.map((item) => (
+                      <li key={item.label} className="flex items-center gap-2.5 text-sm">
+                        {item.done ? (
+                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
+                        ) : (
+                          <Circle className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" />
+                        )}
+                        <span className={item.done ? "font-medium text-ink" : "text-ink-secondary"}>{item.label}</span>
+                        {item.done && <span className="ml-auto text-sm font-medium text-success">Ready</span>}
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="mt-4 flex items-center gap-2 text-sm font-medium text-primary">
+                    <span>All checks passed — ready for 3D simulation</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </div>
+                </Card>
+              )}
+            </>
+          )}
+
+          {activeTab === "upload" && (
+            <Card className="bg-gradient-to-br from-surface via-surface to-primary-soft/40 border-primary/20 shadow-card-hover">
+              <div className="mb-4 flex items-center gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                  <Upload className="h-4 w-4" />
+                </div>
+                <div>
+                  <h2 className="text-base font-semibold text-ink">Upload 3D femur STL or paired radiographs</h2>
+                  <p className="text-sm leading-relaxed text-ink-secondary">
+                    Run <code className="rounded bg-subtle px-1.5 py-0.5 font-mono text-primary">notebooks/02_xray_biplanar_inference.ipynb</code> or{" "}
+                    <code className="rounded bg-subtle px-1.5 py-0.5 font-mono text-primary">01_totalsegmentator_to_mesh.ipynb</code> on GPU, then drop the exported{" "}
+                    <code className="rounded bg-subtle px-1.5 py-0.5 font-mono text-ink">.stl</code> below.
+                  </p>
+                </div>
+              </div>
+
+              {/* Drag-and-drop STL Upload Zone */}
+              <label
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={handleDrop}
+                className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-card border-2 border-dashed px-6 py-7 text-center transition-all ${
+                  isDragging
+                    ? "border-primary bg-primary-soft text-primary shadow-glow"
+                    : "border-line-strong bg-subtle/40 text-ink-secondary hover:border-primary hover:bg-primary-soft/40"
+                }`}
+              >
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                  <FileBox className="h-6 w-6" />
+                </div>
+                <div className="text-sm font-medium text-ink">
+                  {isDragging ? "Drop your .stl femur mesh here" : "Drag & drop a 3D femur mesh (.stl) or click to browse"}
+                </div>
+                <div className="text-sm text-ink-secondary">Units in millimeters (mm) · Processed locally or via FastAPI</div>
+                <input type="file" accept=".stl" onChange={handleStlChange} className="hidden" />
+              </label>
+
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <label className="block rounded-lg border border-line bg-subtle/40 p-3.5 text-sm">
+                  <span className="mb-1.5 flex items-center gap-1.5 font-medium text-ink">
+                    <ImageIcon className="h-3.5 w-3.5 text-primary" /> AP radiograph (optional preview)
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0] || null;
+                      setApFile(f);
+                      setSingleXrayError(
+                        f && !latFile ? "AP uploaded without Lateral view. Both views are required for biplanar X-ray 3D." : null
+                      );
+                    }}
+                    className="w-full text-sm text-ink-secondary file:mr-2 file:rounded-md file:border file:border-line file:bg-surface file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-ink"
+                  />
+                </label>
+                <label className="block rounded-lg border border-line bg-subtle/40 p-3.5 text-sm">
+                  <span className="mb-1.5 flex items-center gap-1.5 font-medium text-ink">
+                    <ImageIcon className="h-3.5 w-3.5 text-primary" /> Lateral radiograph (optional preview)
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0] || null;
+                      setLatFile(f);
+                      setSingleXrayError(
+                        f && !apFile ? "Lateral uploaded without AP view. Both views are required for biplanar X-ray 3D." : null
+                      );
+                    }}
+                    className="w-full text-sm text-ink-secondary file:mr-2 file:rounded-md file:border file:border-line file:bg-surface file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-ink"
+                  />
+                </label>
+              </div>
+              {singleXrayError && (
+                <InfoBanner tone="danger" className="mt-3">
+                  {singleXrayError}
+                </InfoBanner>
+              )}
+            </Card>
+          )}
+
+          {activeTab === "resources" && (
+            <Card className="bg-gradient-to-br from-surface via-surface to-accent-soft/40 border-accent/20">
+              <div className="mb-4 flex items-center gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                  <Download className="h-4 w-4" />
+                </div>
+                <div>
+                  <h2 className="text-base font-semibold text-ink">Where to download real test X-rays & CTs</h2>
+                  <p className="text-sm leading-relaxed text-ink-secondary">
+                    Use these public datasets for validation. Run the biplanar inference or TotalSegmentator notebooks to generate millimeter-scale STL meshes.
+                  </p>
+                </div>
+              </div>
+              <div className="space-y-2.5">
+                {REAL_DATASETS.map((ds) => (
+                  <a
+                    key={ds.name}
+                    href={ds.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="block rounded-lg border border-line bg-subtle/40 p-3 transition-all hover:border-primary/40 hover:bg-primary-soft/30 hover:shadow-card-hover"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-semibold text-ink">{c.case_id}</span>
-                      {isSelected && <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2 text-sm font-semibold text-primary">
+                          <span className="truncate">{ds.name}</span>
+                          <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-60 hover:opacity-100" />
+                        </div>
+                        <div className="mt-1 text-sm font-medium text-accent">{ds.type}</div>
+                        <div className="mt-1 text-sm leading-relaxed text-ink-secondary">{ds.note}</div>
+                      </div>
                     </div>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      <Badge tone="primary">{c.modality.replace("_", " ")}</Badge>
-                      <Badge tone="neutral">{c.source_views.join(" + ")}</Badge>
-                    </div>
-                    <div className="mt-2 truncate text-xs text-ink-secondary">{c.model_name}</div>
-                  </button>
-                );
-              })}
-            </div>
-          </Card>
-
-          <Card>
-            <div className="mb-2 flex items-center gap-2">
-              <Upload className="h-4 w-4 text-primary" />
-              <h2 className="text-base font-semibold text-ink">Upload 3D femur STL or paired radiographs</h2>
-            </div>
-            <p className="mb-4 text-xs text-ink-secondary">
-              Run <code className="rounded bg-subtle px-1.5 py-0.5 font-mono text-primary">notebooks/02_xray_biplanar_inference.ipynb</code> or{" "}
-              <code className="rounded bg-subtle px-1.5 py-0.5 font-mono text-primary">01_totalsegmentator_to_mesh.ipynb</code> on GPU, then drop the exported{" "}
-              <code className="rounded bg-subtle px-1.5 py-0.5 font-mono text-ink">.stl</code> below.
-            </p>
-
-            {/* Drag-and-drop STL Upload Zone */}
-            <label
-              onDragOver={(e) => {
-                e.preventDefault();
-                setIsDragging(true);
-              }}
-              onDragLeave={() => setIsDragging(false)}
-              onDrop={handleDrop}
-              className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-card border-2 border-dashed px-6 py-7 text-center transition-colors ${
-                isDragging
-                  ? "border-primary bg-primary-soft text-primary"
-                  : "border-line-strong bg-subtle/40 text-ink-secondary hover:border-primary hover:bg-primary-soft/40"
-              }`}
-            >
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-soft text-primary">
-                <FileBox className="h-5 w-5" />
+                  </a>
+                ))}
               </div>
-              <div className="text-sm font-medium text-ink">
-                {isDragging ? "Drop your .stl femur mesh here" : "Drag & drop a 3D femur mesh (.stl) or click to browse"}
-              </div>
-              <div className="text-xs text-ink-secondary">Units in millimeters (mm) · Processed locally or via FastAPI</div>
-              <input type="file" accept=".stl" onChange={handleStlChange} className="hidden" />
-            </label>
-
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <label className="block rounded-lg border border-line bg-subtle/40 p-3 text-xs">
-                <span className="mb-1.5 flex items-center gap-1.5 font-medium text-ink">
-                  <ImageIcon className="h-3.5 w-3.5 text-primary" /> AP radiograph (optional preview)
-                </span>
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0] || null;
-                    setApFile(f);
-                    setSingleXrayError(
-                      f && !latFile ? "AP uploaded without Lateral view. Both views are required for biplanar X-ray 3D." : null
-                    );
-                  }}
-                  className="w-full text-xs text-ink-secondary file:mr-2 file:rounded-md file:border file:border-line file:bg-surface file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-ink"
-                />
-              </label>
-              <label className="block rounded-lg border border-line bg-subtle/40 p-3 text-xs">
-                <span className="mb-1.5 flex items-center gap-1.5 font-medium text-ink">
-                  <ImageIcon className="h-3.5 w-3.5 text-primary" /> Lateral radiograph (optional preview)
-                </span>
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0] || null;
-                    setLatFile(f);
-                    setSingleXrayError(
-                      f && !apFile ? "Lateral uploaded without AP view. Both views are required for biplanar X-ray 3D." : null
-                    );
-                  }}
-                  className="w-full text-xs text-ink-secondary file:mr-2 file:rounded-md file:border file:border-line file:bg-surface file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-ink"
-                />
-              </label>
-            </div>
-            {singleXrayError && (
-              <InfoBanner tone="danger" className="mt-3">
-                {singleXrayError}
-              </InfoBanner>
-            )}
-          </Card>
+            </Card>
+          )}
         </div>
 
+        {/* Right Sidebar: Active Case Inspection */}
         <div className="space-y-5 lg:col-span-5">
-          {/* What You Need Checklist */}
-          <Card>
-            <h2 className="mb-3 text-base font-semibold text-ink">What you need to plan a case</h2>
-            <ul className="space-y-2.5">
-              {checklist.map((item) => (
-                <li key={item.label} className="flex items-start gap-2.5 text-sm">
-                  {item.done ? (
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
-                  ) : (
-                    <Circle className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" />
-                  )}
-                  <span className={item.done ? "font-medium text-ink" : "text-ink-secondary"}>{item.label}</span>
-                </li>
-              ))}
-            </ul>
-          </Card>
-
-          {/* Active Case Inspection + Zoomable AP/Lat Previews */}
-          <Card>
-            <h2 className="mb-3 text-base font-semibold text-ink">Active case inspection</h2>
+          {/* Active Case Inspection */}
+          <Card className="bg-gradient-to-br from-surface via-surface to-primary-soft/30 border-primary/20 shadow-card-hover">
+            <div className="mb-3 flex items-center gap-2">
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                <ImageIcon className="h-4 w-4" />
+              </div>
+              <h2 className="text-base font-semibold text-ink">Active case inspection</h2>
+            </div>
             {activeMeta ? (
               <div className="space-y-3">
-                <div className="grid grid-cols-1 gap-3 rounded-lg border border-line bg-subtle/50 p-3.5 text-xs sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 rounded-lg border border-line bg-subtle/50 p-4 text-sm sm:grid-cols-2">
                   <div className="min-w-0">
                     <div className="text-ink-secondary">Case ID</div>
                     <div className="mt-0.5 break-all font-mono font-medium text-ink">{activeMeta.case_id}</div>
@@ -296,8 +412,10 @@ export const CaseImagingView: React.FC<Props> = ({
                   </div>
                   <div className="min-w-0">
                     <div className="text-ink-secondary">Data origin</div>
-                    <div className="mt-0.5 font-medium text-warning">
-                      {activeMeta.is_synthetic ? "Synthetic demo" : "User upload"}
+                    <div className="mt-0.5 flex items-center gap-1.5">
+                      <Badge tone={activeMeta.is_synthetic ? "warning" : "success"}>
+                        {activeMeta.is_synthetic ? "Synthetic demo" : "User upload"}
+                      </Badge>
                     </div>
                   </div>
                 </div>
@@ -320,7 +438,7 @@ export const CaseImagingView: React.FC<Props> = ({
                         <span className="absolute right-2 top-2 rounded-md bg-surface/90 p-1 text-ink opacity-0 shadow-sm transition-opacity group-hover:opacity-100">
                           <Maximize2 className="h-3.5 w-3.5" />
                         </span>
-                        <div className="border-t border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-secondary">
+                        <div className="border-t border-line bg-surface px-3 py-2 text-sm font-medium text-ink-secondary">
                           {img.title}
                         </div>
                       </button>
@@ -329,34 +447,38 @@ export const CaseImagingView: React.FC<Props> = ({
                 )}
               </div>
             ) : (
-              <div className="text-sm text-ink-secondary">Select a demo bundle or upload an STL mesh to inspect.</div>
+              <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-line bg-subtle/50 p-6 text-center text-sm text-ink-secondary">
+                <ImageIcon className="h-8 w-8 text-ink-muted" />
+                <span>Select a demo bundle or upload an STL mesh to inspect.</span>
+              </div>
             )}
           </Card>
 
-          <Card>
-            <div className="mb-3 flex items-center gap-2">
-              <Database className="h-4 w-4 text-accent" />
-              <h2 className="text-base font-semibold text-ink">Where to download real test X-rays & CTs</h2>
-            </div>
-            <div className="space-y-2.5">
-              {REAL_DATASETS.map((ds) => (
-                <a
-                  key={ds.name}
-                  href={ds.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="block rounded-lg border border-line bg-subtle/40 p-3 transition-colors hover:border-primary/40 hover:bg-primary-soft/30"
-                >
-                  <div className="flex items-center justify-between gap-2 text-xs font-semibold text-primary">
-                    <span>{ds.name}</span>
-                    <ExternalLink className="h-3.5 w-3.5 shrink-0" />
-                  </div>
-                  <div className="mt-1 text-xs font-medium text-accent">{ds.type}</div>
-                  <div className="mt-1 text-xs text-ink-secondary">{ds.note}</div>
-                </a>
-              ))}
-            </div>
-          </Card>
+          {/* Quick Stats if case loaded */}
+          {activeMeta && (
+            <Card className="bg-gradient-to-br from-surface via-surface to-accent-soft/40 border-accent/20">
+              <div className="mb-3 flex items-center gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                  <Box className="h-4 w-4" />
+                </div>
+                <h2 className="text-base font-semibold text-ink">3D Reconstruction ready</h2>
+              </div>
+              <div className="grid grid-cols-3 gap-3 text-center">
+                <div className="rounded-lg bg-white/50 p-3">
+                  <div className="font-mono text-xl font-bold text-ink">1</div>
+                  <div className="text-xs font-semibold uppercase tracking-wider text-ink-secondary">Femur Mesh</div>
+                </div>
+                <div className="rounded-lg bg-white/50 p-3">
+                  <div className="font-mono text-xl font-bold text-primary">{activeMeta.source_views.length}</div>
+                  <div className="text-xs font-semibold uppercase tracking-wider text-ink-secondary">Source Views</div>
+                </div>
+                <div className="rounded-lg bg-white/50 p-3">
+                  <div className="font-mono text-xl font-bold text-accent">3</div>
+                  <div className="text-xs font-semibold uppercase tracking-wider text-ink-secondary">Output Views</div>
+                </div>
+              </div>
+            </Card>
+          )}
         </div>
       </div>
 
@@ -384,7 +506,7 @@ export const CaseImagingView: React.FC<Props> = ({
                 >
                   <ZoomOut className="h-4 w-4" />
                 </button>
-                <span className="min-w-[3rem] text-center font-mono text-xs tabular-nums text-ink">
+                <span className="min-w-[3.5rem] text-center font-mono text-sm font-semibold tabular-nums text-ink">
                   {Math.round(zoomScale * 100)}%
                 </span>
                 <button
@@ -419,3 +541,14 @@ export const CaseImagingView: React.FC<Props> = ({
     </div>
   );
 };
+
+interface Props {
+  cases: CaseMeta[];
+  activeMeta: CaseMeta | null;
+  apPreviewUrl: string;
+  latPreviewUrl: string;
+  onSelectCase: (caseId: string) => Promise<void>;
+  onUploadStl: (file: File) => Promise<void>;
+  onProceedToSimulator: () => void;
+  loading: boolean;
+}

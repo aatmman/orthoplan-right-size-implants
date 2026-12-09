@@ -21,7 +21,7 @@ const TONE_CLASSES: Record<BadgeTone, string> = {
 export const Badge: React.FC<BadgeProps> = ({ tone = "neutral", children, className = "", icon }) => {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${TONE_CLASSES[tone]} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold leading-none ${TONE_CLASSES[tone]} ${className}`}
     >
       {icon}
       {children}

@@ -12,12 +12,14 @@ import {
   Layers,
   Lock,
   PackageCheck,
+  Presentation,
 } from "lucide-react";
 import { CommandPalette } from "./components/CommandPalette";
 import { CopilotDrawer } from "./components/CopilotDrawer";
 import { OnboardingTour } from "./components/OnboardingTour";
 import { Badge, EmptyState, InfoBanner, Skeleton, StatusPill, ToastContainer, type ToastItem } from "./components/ui";
 import { CaseImagingView } from "./views/CaseImagingView";
+import { LandingView } from "./views/LandingView";
 import { SimulatorView } from "./views/SimulatorView";
 import { SizingMatrixView } from "./views/SizingMatrixView";
 import { KitTrackingView } from "./views/KitTrackingView";
@@ -48,7 +50,7 @@ import type {
   TrackingEventRecord,
 } from "./types";
 
-type TabId = "case" | "simulator" | "sizing" | "kits" | "report";
+type TabId = "landing" | "case" | "simulator" | "sizing" | "kits" | "report";
 
 const WORKFLOW_STEPS: {
   id: TabId;
@@ -75,7 +77,7 @@ function friendlyErrorMessage(err: unknown, fallback: string): string {
 }
 
 export function App() {
-  const [activeTab, setActiveTab] = useState<TabId>("case");
+  const [activeTab, setActiveTab] = useState<TabId>("landing");
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(() => {
@@ -86,6 +88,7 @@ export function App() {
     }
   });
   const [reportSnapshotUrl, setReportSnapshotUrl] = useState<string | null>(null);
+  const [presentationMode, setPresentationMode] = useState(false);
 
   const [cases, setCases] = useState<CaseMeta[]>([]);
   const [activeMeta, setActiveMeta] = useState<CaseMeta | null>(null);
@@ -141,7 +144,6 @@ export function App() {
     }
   };
 
-  // Capture canvas snapshot if user navigates to Report from Simulator
   const navigateToTab = useCallback(
     (nextTab: TabId) => {
       if (nextTab === "report" && activeTab === "simulator") {
@@ -159,7 +161,6 @@ export function App() {
     [activeTab]
   );
 
-  // Global Ctrl/Cmd+K & number shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -459,137 +460,213 @@ export function App() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-app text-ink">
-      {/* Slim White Top Bar */}
-      <header className="no-print sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur">
+    <div className="flex min-h-screen flex-col bg-app text-primary">
+      {/* Unified Light Clinical Header */}
+      <header className="sticky top-0 z-30 border-b border-border-default bg-surface/95 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-soft text-primary">
+          <button
+            type="button"
+            onClick={() => navigateToTab("landing")}
+            className="flex items-center gap-3 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 hover:bg-hover p-1"
+            aria-label="OrthoPlan Home"
+          >
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary text-white shadow-sm">
               <Activity className="h-4 w-4" />
             </div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-base font-semibold tracking-tight text-ink">OrthoPlan</span>
-              <span className="hidden text-xs font-medium text-ink-secondary sm:inline">Right-Size Implants</span>
+            <div className="flex items-center gap-2.5">
+              <span className="font-display text-lg font-bold tracking-tight text-primary">
+                OrthoPlan
+              </span>
+              <span className="hidden rounded-md px-2 py-1 font-mono text-xs font-bold uppercase tracking-wider sm:inline bg-primary-soft text-primary">
+                3D AI
+              </span>
             </div>
-          </div>
+          </button>
 
-          <div className="flex items-center gap-2">
-            {activeMeta && (
-              <div className="hidden items-center gap-2 rounded-full border border-line bg-subtle px-3 py-1 text-xs md:flex">
-                <span className="text-ink-secondary">Case</span>
-                <span className="font-mono font-medium text-ink">{activeMeta.case_id}</span>
-                <Badge tone="accent">{activeMeta.modality.replace("_", " ")}</Badge>
-              </div>
-            )}
+          {activeTab === "landing" ? (
+            <div className="flex items-center gap-6">
+              <nav className="hidden items-center gap-6 text-sm font-medium text-secondary md:flex" aria-label="Main navigation">
+                <a href="#impact" className="transition-colors hover:text-primary">
+                  Impact
+                </a>
+                <a href="#problem" className="transition-colors hover:text-primary">
+                  Why OrthoPlan
+                </a>
+                <a href="#workflow" className="transition-colors hover:text-primary">
+                  Workflow
+                </a>
+                <a href="#technology" className="transition-colors hover:text-primary">
+                  Technology
+                </a>
+                <button
+                  type="button"
+                  onClick={() => navigateToTab("simulator")}
+                  className="text-accent transition-colors hover:text-accent-hover font-semibold"
+                >
+                  3D Simulator
+                </button>
+              </nav>
+              <button
+                type="button"
+                onClick={() => navigateToTab("case")}
+                className="btn btn-primary"
+              >
+                <span>Open Clinical Workstation</span>
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2.5">
+              {activeMeta && (
+                <div className="hidden items-center gap-2.5 rounded-full border border-border-default bg-subtle px-3.5 py-1.5 text-sm md:flex">
+                  <span className="text-secondary">Case</span>
+                  <span className="font-mono font-semibold text-primary">{activeMeta.case_id}</span>
+                  <Badge tone="accent">{activeMeta.modality.replace("_", " ")}</Badge>
+                </div>
+              )}
 
-            <StatusPill
-              tone={runtimeMode === "live_api" ? "success" : "neutral"}
-              label={runtimeMode === "live_api" ? "Live API" : "Static demo mode"}
-              className="hidden lg:inline-flex"
-            />
+              <StatusPill
+                tone={runtimeMode === "live_api" ? "success" : "neutral"}
+                label={runtimeMode === "live_api" ? "Live API" : "Static demo mode"}
+                className="hidden lg:inline-flex"
+              />
 
-            <button
-              type="button"
-              onClick={() => setPaletteOpen(true)}
-              title="Command palette (Ctrl+K)"
-              className="hidden items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink sm:inline-flex"
-            >
-              <Command className="h-3.5 w-3.5" />
-              <span>Ctrl+K</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setPaletteOpen(true)}
+                title="Command palette (Ctrl+K)"
+                className="hidden items-center gap-1.5 rounded-lg border border-border-default bg-surface px-3 py-2 text-sm font-medium text-secondary hover:bg-hover hover:text-primary sm:inline-flex"
+              >
+                <Command className="h-4 w-4" />
+                <span>Ctrl+K</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => navigateToTab("report")}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                activeTab === "report"
-                  ? "border-primary bg-primary text-white"
-                  : "border-line bg-surface text-ink-secondary hover:bg-subtle hover:text-ink"
-              }`}
-            >
-              <FileText className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Pre-op report</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => navigateToTab("report")}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
+                  activeTab === "report"
+                    ? "border-primary bg-primary text-white"
+                    : "border-border-default bg-surface text-secondary hover:bg-hover hover:text-primary"
+                }`}
+              >
+                <FileText className="h-4 w-4" />
+                <span className="hidden sm:inline">Pre-op report</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setCopilotOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-primary/25 bg-primary-soft px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-            >
-              <Bot className="h-4 w-4" />
-              <span>OrthoCopilot</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={() => setPresentationMode((p) => !p)}
+                title="Presentation mode - enlarge the 3D viewport for booth demos"
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
+                  presentationMode
+                    ? "border-accent-border bg-accent-soft text-accent"
+                    : "border-border-default bg-surface text-secondary hover:bg-hover hover:text-primary"
+                }`}
+              >
+                <Presentation className="h-4 w-4" />
+                <span className="hidden md:inline">
+                  {presentationMode ? "Exit presentation" : "Presentation"}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setCopilotOpen(true)}
+                className="btn btn-primary"
+              >
+                <Bot className="h-4 w-4" />
+                <span>OrthoCopilot</span>
+              </button>
+            </div>
+          )}
         </div>
 
-        {/* Horizontal 4-Step Workflow Stepper */}
-        <div className="border-t border-line bg-surface">
-          <nav
-            aria-label="Surgical planning workflow"
-            className="mx-auto flex max-w-[1440px] items-center gap-1 overflow-x-auto px-4 py-2 sm:px-6"
-          >
-            {WORKFLOW_STEPS.map((step, idx) => {
-              const Icon = step.icon;
-              const state = getStepState(step.id);
-              const isActive = state === "active";
-              const isCompleted = state === "completed";
-              const isLocked = state === "locked";
+        {/* Horizontal 4-Step Workflow Stepper (Portal Mode Only) */}
+        {activeTab !== "landing" && (
+          <div className="border-t border-border-default bg-surface">
+            <nav
+              aria-label="Surgical planning workflow"
+              className="mx-auto flex max-w-[1440px] items-center gap-1 overflow-x-auto px-4 py-2.5 sm:px-6"
+            >
+              {WORKFLOW_STEPS.map((step, idx) => {
+                const Icon = step.icon;
+                const state = getStepState(step.id);
+                const isActive = state === "active";
+                const isCompleted = state === "completed";
+                const isLocked = state === "locked";
 
-              return (
-                <React.Fragment key={step.id}>
-                  <button
-                    type="button"
-                    onClick={() => navigateToTab(step.id)}
-                    aria-current={isActive ? "step" : undefined}
-                    className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
-                      isActive
-                        ? "bg-primary text-white shadow-sm"
-                        : isCompleted
-                          ? "bg-accent-soft text-accent hover:bg-accent/15"
-                          : isLocked
-                            ? "text-ink-muted hover:bg-subtle hover:text-ink-secondary"
-                            : "text-ink-secondary hover:bg-subtle hover:text-ink"
-                    }`}
-                  >
-                    <span
-                      className={`flex h-5 w-5 items-center justify-center rounded-full text-xs font-semibold ${
+                return (
+                  <React.Fragment key={step.id}>
+                    <button
+                      type="button"
+                      onClick={() => navigateToTab(step.id)}
+                      aria-current={isActive ? "step" : undefined}
+                      className={`inline-flex shrink-0 items-center gap-2.5 rounded-xl px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
                         isActive
-                          ? "bg-white/20 text-white"
+                          ? "bg-primary text-white shadow-sm"
                           : isCompleted
-                            ? "bg-accent text-white"
-                            : "bg-subtle text-ink-secondary"
+                            ? "bg-accent-soft text-accent hover:bg-accent/15"
+                            : isLocked
+                              ? "text-muted hover:bg-hover hover:text-secondary"
+                              : "text-secondary hover:bg-hover hover:text-primary"
                       }`}
                     >
-                      {isCompleted ? (
-                        <Check className="h-3 w-3" />
-                      ) : isLocked ? (
-                        <Lock className="h-3 w-3" />
-                      ) : (
-                        idx + 1
-                      )}
-                    </span>
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <span className="hidden sm:inline">{step.label}</span>
-                    <span className="sm:hidden">{step.shortLabel}</span>
-                  </button>
-                  {idx < WORKFLOW_STEPS.length - 1 && (
-                    <ChevronRight className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
-                  )}
-                </React.Fragment>
-              );
-            })}
-          </nav>
-        </div>
+                      <span
+                        className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                          isActive
+                            ? "bg-white/20 text-white"
+                            : isCompleted
+                              ? "bg-accent text-white"
+                              : "bg-hover text-secondary"
+                        }`}
+                      >
+                        {isCompleted ? (
+                          <Check className="h-3.5 w-3.5" />
+                        ) : isLocked ? (
+                          <Lock className="h-3.5 w-3.5" />
+                        ) : (
+                          idx + 1
+                        )}
+                      </span>
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="hidden sm:inline">{step.label}</span>
+                      <span className="sm:hidden">{step.shortLabel}</span>
+                    </button>
+                    {idx < WORKFLOW_STEPS.length - 1 && (
+                      <ChevronRight className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+                    )}
+                  </React.Fragment>
+                );
+              })}
+            </nav>
+          </div>
+        )}
       </header>
 
       {/* Main Workspace */}
-      <main className="mx-auto w-full max-w-[1440px] flex-1 space-y-5 px-4 py-5 sm:px-6">
-        <div className="no-print">
-          <InfoBanner tone="info" title="Decision-support prototype (synthetic / demo data):">
-            Not for clinical use. All implant catalogs, hospital histories, and sample reconstructions are explicitly
-            labeled synthetic for pre-operative planning research.
-          </InfoBanner>
-        </div>
+      <main
+        className={
+          activeTab === "landing"
+            ? "w-full flex-1"
+            : "mx-auto w-full max-w-[1440px] flex-1 space-y-6 px-4 py-6 sm:px-6 sm:py-8"
+        }
+      >
+        {activeTab !== "landing" && (
+          <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-default bg-subtle/80 px-4 py-2.5 text-sm text-secondary shadow-sm">
+            <span>
+              <strong className="font-semibold text-primary">Decision-support prototype</strong> · Synthetic / demo data for
+              pre-operative planning research (not for clinical use).
+            </span>
+            <button
+              type="button"
+              onClick={() => navigateToTab("landing")}
+              className="font-semibold text-primary hover:underline"
+            >
+              Back to Exhibition Showcase →
+            </button>
+          </div>
+        )}
 
         {errorBanner && (
           <InfoBanner tone="danger" title="Unable to complete request:">
@@ -597,7 +674,7 @@ export function App() {
           </InfoBanner>
         )}
 
-        {loadingCase && activeTab !== "case" && (
+        {loadingCase && activeTab !== "case" && activeTab !== "landing" && (
           <div className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-4">
               <Skeleton className="h-24" />
@@ -612,11 +689,23 @@ export function App() {
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
-            initial={{ opacity: 0, y: 6 }}
+            initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.16, ease: "easeOut" }}
+            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
           >
+            {activeTab === "landing" && (
+              <LandingView
+                activeMeta={activeMeta}
+                mesh={mesh}
+                measurements={measurements}
+                prediction={prediction}
+                simulation={simulation}
+                kitRec={kitRec}
+                onStartWorkflow={(tab) => navigateToTab(tab)}
+              />
+            )}
+
             {activeTab === "case" && (
               <CaseImagingView
                 cases={cases}
@@ -630,7 +719,7 @@ export function App() {
               />
             )}
 
-            {activeTab !== "case" && !loadingCase && !hasLoadedCase && (
+            {activeTab !== "case" && activeTab !== "landing" && !loadingCase && !hasLoadedCase && (
               <EmptyState
                 icon={<FileImage className="h-6 w-6" />}
                 title="No surgical case loaded yet"
@@ -655,6 +744,7 @@ export function App() {
                 onChangeParams={handleSimParamsChange}
                 onSaveSimulation={handleSaveSimulation}
                 simLoading={simLoading}
+                presentationMode={presentationMode}
               />
             )}
 

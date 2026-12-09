@@ -1,5 +1,5 @@
 import React from "react";
-import { ChevronLeft, ChevronRight, Pause, Play, Sparkles, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pause, Play, X } from "lucide-react";
 import { Badge, Card } from "./ui";
 import type { AnatomyPartId } from "./SurgicalViewport3D";
 import type { CatalogItem, FemurMeasurements, SimulationResult } from "../types";
@@ -90,13 +90,13 @@ export const ImplantExplainPanel: React.FC<Props> = ({
   const info = content[part];
 
   return (
-    <Card className="border-primary/25 bg-gradient-to-br from-surface to-primary-soft/30">
+    <Card className="border-primary/25 bg-gradient-to-br from-surface via-surface to-primary-soft/30 shadow-card-hover">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Badge tone="primary" icon={<Sparkles className="h-3.5 w-3.5" />}>
+          <Badge tone="primary">
             {tourActive ? `Guided tour · Step ${stepNumber} of ${TOUR_STEPS.length}` : "Component inspector"}
           </Badge>
-          <h3 className="text-base font-semibold text-ink">{info.title}</h3>
+          <h3 className="text-lg font-semibold text-ink">{info.title}</h3>
         </div>
         <button
           type="button"
@@ -108,22 +108,42 @@ export const ImplantExplainPanel: React.FC<Props> = ({
         </button>
       </div>
 
-      <div className="grid gap-3 text-sm sm:grid-cols-2">
+      <div className="grid gap-3 text-base sm:grid-cols-2">
         <div className="rounded-lg border border-line bg-surface p-3">
-          <div className="text-xs font-semibold text-ink-secondary">What it is</div>
-          <p className="mt-1 text-xs leading-relaxed text-ink">{info.whatItIs}</p>
+          <div className="flex items-center gap-1.5 text-sm font-semibold text-ink-secondary">
+            <span className="flex h-4 w-4 items-center justify-center rounded bg-primary-soft text-primary">
+              <span>i</span>
+            </span>
+            What it is
+          </div>
+          <p className="mt-1.5 text-sm leading-relaxed text-ink">{info.whatItIs}</p>
         </div>
         <div className="rounded-lg border border-line bg-surface p-3">
-          <div className="text-xs font-semibold text-ink-secondary">Current dimension</div>
-          <p className="mt-1 font-mono text-xs font-semibold tabular-nums text-primary">{info.dimension}</p>
+          <div className="flex items-center gap-1.5 text-sm font-semibold text-ink-secondary">
+            <span className="flex h-4 w-4 items-center justify-center rounded bg-primary-soft text-primary">
+              <span>=</span>
+            </span>
+            Current dimension
+          </div>
+          <p className="mt-1.5 font-mono text-sm font-semibold tabular-nums text-primary">{info.dimension}</p>
         </div>
         <div className="rounded-lg border border-line bg-surface p-3">
-          <div className="text-xs font-semibold text-ink-secondary">Why it matters for sizing</div>
-          <p className="mt-1 text-xs leading-relaxed text-ink">{info.whyItMatters}</p>
+          <div className="flex items-center gap-1.5 text-sm font-semibold text-ink-secondary">
+            <span className="flex h-4 w-4 items-center justify-center rounded bg-primary-soft text-primary">
+              <span>!</span>
+            </span>
+            Why it matters for sizing
+          </div>
+          <p className="mt-1.5 text-sm leading-relaxed text-ink">{info.whyItMatters}</p>
         </div>
         <div className="rounded-lg border border-accent/25 bg-accent-soft/50 p-3">
-          <div className="text-xs font-semibold text-accent">Plain-language note</div>
-          <p className="mt-1 text-xs leading-relaxed text-ink">{info.plainLanguage}</p>
+          <div className="flex items-center gap-1.5 text-sm font-semibold text-accent">
+            <span className="flex h-4 w-4 items-center justify-center rounded bg-accent-soft text-accent">
+              <span>A</span>
+            </span>
+            Plain-language note
+          </div>
+          <p className="mt-1.5 text-sm leading-relaxed text-ink">{info.plainLanguage}</p>
         </div>
       </div>
 
@@ -133,14 +153,14 @@ export const ImplantExplainPanel: React.FC<Props> = ({
             <button
               type="button"
               onClick={onTourPrev}
-              className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-subtle"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3.5 py-2 text-sm font-medium text-ink hover:bg-subtle"
             >
               <ChevronLeft className="h-3.5 w-3.5" /> Back
             </button>
             <button
               type="button"
               onClick={onTourNext}
-              className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-white hover:bg-primary-hover"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-sm font-medium text-white hover:bg-primary-hover"
             >
               Next <ChevronRight className="h-3.5 w-3.5" />
             </button>
@@ -148,7 +168,7 @@ export const ImplantExplainPanel: React.FC<Props> = ({
           <button
             type="button"
             onClick={onToggleTourPlay}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-primary/25 bg-primary-soft px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary hover:text-white"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-primary/25 bg-primary-soft px-3.5 py-2 text-sm font-medium text-primary hover:bg-primary hover:text-white"
           >
             {tourPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
             {tourPlaying ? "Pause tour" : "Auto-play"}

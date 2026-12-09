@@ -1,5 +1,5 @@
 import React from "react";
-import { CheckCircle2, Sparkles } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import { Badge, Card } from "./ui";
 import type { CatalogItem, FemurMeasurements, SizePrediction } from "../types";
 
@@ -53,7 +53,7 @@ export const RecommendationHero: React.FC<Props> = ({
   };
 
   return (
-    <Card className="border-primary/20 bg-gradient-to-br from-surface via-surface to-primary-soft/50">
+    <Card className="border-primary/25 bg-gradient-to-br from-surface via-surface to-primary-soft/45 shadow-card-hover">
       <div className="grid gap-6 lg:grid-cols-12 lg:items-center">
         {/* Left: Primary Recommendation + Confidence Ring */}
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center lg:col-span-7">
@@ -80,30 +80,28 @@ export const RecommendationHero: React.FC<Props> = ({
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="font-mono text-lg font-bold tabular-nums text-ink">{score.toFixed(0)}%</span>
-              <span className="text-xs text-ink-secondary">Fit</span>
+              <span className="font-mono text-2xl font-bold tabular-nums text-ink">{score.toFixed(0)}%</span>
+              <span className="text-sm text-ink-secondary">Fit</span>
             </div>
           </div>
 
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge tone="primary" icon={<Sparkles className="h-3.5 w-3.5" />}>
-                Recommended implant
-              </Badge>
+              <Badge tone="primary">Recommended implant</Badge>
               <Badge tone="accent">{prediction.confidence_band}</Badge>
             </div>
-            <h2 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+            <h2 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">
               Recommended: {prediction.predicted_label}
             </h2>
-            <p className="text-sm leading-relaxed text-ink-secondary">
+            <p className="text-base leading-relaxed text-ink-secondary">
               <strong className="font-semibold text-ink">Why this size?</strong> {whyText}
             </p>
           </div>
         </div>
 
         {/* Right: ±1 Neighbour Visual Fit Scale */}
-        <div className="rounded-card border border-line bg-surface p-4 shadow-sm lg:col-span-5">
-          <div className="mb-3 flex items-center justify-between text-xs">
+        <div className="rounded-card border border-line bg-surface p-5 shadow-sm lg:col-span-5">
+          <div className="mb-3 flex items-center justify-between text-sm">
             <span className="font-semibold text-ink">±1 Surgical fit scale</span>
             <span className="text-ink-secondary">Undersized → Ideal → Oversized</span>
           </div>
@@ -134,14 +132,14 @@ export const RecommendationHero: React.FC<Props> = ({
                     {isIdeal && <CheckCircle2 className="h-4 w-4 text-accent" />}
                   </div>
                   <span
-                    className={`mt-1 text-xs font-medium ${
+                    className={`mt-1.5 text-sm font-semibold ${
                       isIdeal ? "text-accent" : role.tone === "warning" ? "text-warning" : "text-ink-secondary"
                     }`}
                   >
                     {role.label}
                   </span>
                   {row && (
-                    <span className="mt-1 font-mono text-xs tabular-nums text-ink-muted">
+                    <span className="mt-1.5 font-mono text-sm tabular-nums text-ink-muted">
                       {row.canal_width_mm} mm
                     </span>
                   )}

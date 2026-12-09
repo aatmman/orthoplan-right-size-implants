@@ -42,26 +42,28 @@ export const OnboardingTour: React.FC<Props> = ({ open, onClose }) => {
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-card border border-line bg-surface p-6 shadow-elevated"
+        className="w-full max-w-md rounded-2xl border border-white/15 bg-gradient-to-br from-[#0B1426] to-[#0F1E38] p-6 shadow-2xl text-white"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">
-          <span className="rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-semibold text-primary">
+          <span className="rounded-full bg-primary-soft/20 px-3 py-1 text-sm font-semibold text-blue-300">
             Quick tour · {step + 1} of {STEPS.length}
           </span>
           <button
             type="button"
             onClick={onClose}
             aria-label="Skip tour"
-            className="rounded-lg p-1 text-ink-muted hover:bg-subtle hover:text-ink"
+            className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-subtle">{current.icon}</div>
-        <h3 className="text-lg font-semibold text-ink">{current.title}</h3>
-        <p className="mt-2 text-sm leading-relaxed text-ink-secondary">{current.description}</p>
+        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-primary-soft/20 text-primary">
+          {current.icon}
+        </div>
+        <h3 className="text-xl font-semibold text-white">{current.title}</h3>
+        <p className="mt-2.5 text-base leading-relaxed text-slate-300">{current.description}</p>
 
         <div className="mt-6 flex items-center justify-between">
           <div className="flex gap-1.5">
@@ -69,7 +71,7 @@ export const OnboardingTour: React.FC<Props> = ({ open, onClose }) => {
               <span
                 key={idx}
                 className={`h-1.5 rounded-full transition-all ${
-                  idx === step ? "w-6 bg-primary" : "w-1.5 bg-line-strong"
+                  idx === step ? "w-6 bg-blue-400" : "w-1.5 bg-white/20"
                 }`}
               />
             ))}
@@ -79,7 +81,7 @@ export const OnboardingTour: React.FC<Props> = ({ open, onClose }) => {
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg px-3 py-1.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink"
+              className="rounded-lg px-3.5 py-2 text-sm font-medium text-slate-300 hover:bg-white/10 hover:text-white"
             >
               Skip
             </button>
@@ -87,15 +89,15 @@ export const OnboardingTour: React.FC<Props> = ({ open, onClose }) => {
               <button
                 type="button"
                 onClick={() => setStep((s) => s + 1)}
-                className="rounded-lg bg-primary px-4 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-blue-600 to-teal-500 px-5 py-2.5 text-sm font-semibold text-white shadow-glow hover:from-blue-500 hover:to-teal-400"
               >
-                Next
+                Next <span className="hidden sm:inline">→</span>
               </button>
             ) : (
               <button
                 type="button"
                 onClick={onClose}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-1.5 text-xs font-semibold text-white hover:bg-accent/90"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-teal-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-400"
               >
                 <CheckCircle2 className="h-3.5 w-3.5" /> Get started
               </button>
