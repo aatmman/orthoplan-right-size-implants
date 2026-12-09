@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Bot, Send, Sparkles, X } from "lucide-react";
+import { runCopilotApi, type RuntimeMode } from "../apiClient";
 import type { AIModelInfo } from "../types";
 
 interface ChatMsg {
@@ -13,6 +14,7 @@ interface Props {
   onClose: () => void;
   models: AIModelInfo[];
   contextSnapshot: Record<string, unknown>;
+  runtimeMode: RuntimeMode;
 }
 
 const QUICK_PROMPTS = [
@@ -72,7 +74,7 @@ const FormattedCopilotText: React.FC<{ content: string }> = ({ content }) => {
   );
 };
 
-export const CopilotDrawer: React.FC<Props> = ({ open, onClose, models, contextSnapshot }) => {
+export const CopilotDrawer: React.FC<Props> = ({ open, onClose, models, contextSnapshot, runtimeMode }) => {
   const [selectedModel, setSelectedModel] = useState<string>("medgemma");
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -95,22 +97,17 @@ export const CopilotDrawer: React.FC<Props> = ({ open, onClose, models, contextS
     setInput("");
     setLoading(true);
     try {
-      const resp = await fetch("/api/ai/copilot", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: selectedModel,
-          message: trimmed,
-          history: nextHistory.slice(-6).map((m) => ({ role: m.role, content: m.content })),
-          contextSnapshot,
-        }),
+      const data = await runCopilotApi(runtimeMode, {
+        model: selectedModel,
+        message: trimmed,
+        history: nextHistory.slice(-6).map((m) => ({ role: m.role, content: m.content })),
+        contextSnapshot,
       });
-      const data = await resp.json();
       setMessages((prev) => [
         ...prev,
         {
           role: "assistant",
-          content: data.reply || data.error || "No response returned.",
+          content: data.reply || "No response returned.",
           meta: `${data.modelUsed || selectedModel} (${data.providerMode || "api"})`,
         },
       ]);

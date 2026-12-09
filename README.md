@@ -6,6 +6,9 @@ Clinical-grade decision-support workstation for **patient-specific orthopaedic s
 >
 > **Imaging Requirement:** 3D bone reconstruction requires **Biplanar X-rays (AP + Lateral)** or **CT/MRI**. True 3D geometry cannot be reconstructed from a single X-ray.
 
+> **Live Frontend Demo (GitHub Pages):** https://aatmman.github.io/orthoplan-right-size-implants/  
+> Runs statically in the browser (via Three.js STL parsing, client-side 3D simulation, kit optimizer, QR PNGs, and `localStorage`) when no backend server is reachable, and automatically switches to **Node.js + FastAPI + SQLite WAL** when run locally.
+
 ---
 
 ## Documentation & Team Onboarding

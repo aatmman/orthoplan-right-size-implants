@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0",
+  "case_id": "sample_xray_biplanar_femur",
+  "anatomy": "hip_femur",
+  "modality": "biplanar_xray",
+  "source_views": [
+    "AP",
+    "Lateral"
+  ],
+  "model_name": "xrayto3D-benchmark / MultiScale2DPermuteConcat",
+  "units": "mm",
+  "is_synthetic": true,
+  "fallback_mode": true,
+  "sha256": "d6cb67402e9e80205b8839c83a46e637fbf5e2fa3a8c58e2139a1c8cf877635b",
+  "notes": "Synthetic biplanar X-ray (AP + Lateral) demo bundle. Decision-support prototype, not for clinical use."
+}

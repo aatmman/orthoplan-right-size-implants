@@ -5,6 +5,18 @@ import { CaseImagingView } from "./views/CaseImagingView";
 import { SimulatorView } from "./views/SimulatorView";
 import { SizingMatrixView } from "./views/SizingMatrixView";
 import { KitTrackingView } from "./views/KitTrackingView";
+import {
+  detectRuntimeMode,
+  fetchCaseBundle,
+  fetchInitialWorkspaceData,
+  fetchKitAndEventsApi,
+  getMediaUrl,
+  logTrackingEventApi,
+  runSimulationApi,
+  saveSimulationApi,
+  uploadStlBundle,
+  type RuntimeMode,
+} from "./apiClient";
 import type {
   AIModelInfo,
   CaseMeta,
@@ -62,6 +74,7 @@ export function App() {
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
 
   const [aiModels, setAiModels] = useState<AIModelInfo[]>([]);
+  const [runtimeMode, setRuntimeMode] = useState<RuntimeMode>("live_api");
   const [dbHealth, setDbHealth] = useState<{ engine?: string; saved_simulations?: number; tracking_events?: number } | null>(null);
   const [loadingCase, setLoadingCase] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
@@ -69,38 +82,42 @@ export function App() {
   const simDebounceRef = useRef<number | null>(null);
 
   const runSimulation = useCallback(
-    async (params: SimulationParamsState, caseId: string | undefined, stlB64: string | null) => {
-      if (!caseId && !stlB64) return;
+    async (
+      params: SimulationParamsState,
+      caseId: string | undefined,
+      stlB64: string | null,
+      modeOverride?: RuntimeMode,
+      meshOverride?: MeshPayload | null,
+      measOverride?: FemurMeasurements | null,
+      catOverride?: CatalogItem[]
+    ) => {
+      const m = modeOverride ?? runtimeMode;
+      if (!caseId && !stlB64 && !(meshOverride ?? mesh)) return;
       setSimLoading(true);
       try {
-        const resp = await fetch("/api/simulations/run", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            case_id: stlB64 ? null : caseId,
-            stl_base64: stlB64,
-            ...params,
-          }),
+        const sim = await runSimulationApi(m, {
+          caseId: caseId || "",
+          stlB64,
+          mesh: meshOverride ?? mesh,
+          measurements: measOverride ?? measurements,
+          catalog: catOverride ?? catalog,
+          params,
         });
-        const data = await resp.json();
-        if (resp.ok && data.simulation) {
-          setSimulation(data.simulation);
-        }
+        if (sim) setSimulation(sim);
       } finally {
         setSimLoading(false);
       }
     },
-    []
+    [runtimeMode, mesh, measurements, catalog]
   );
 
   const loadCaseBundle = useCallback(
-    async (caseId: string) => {
+    async (caseId: string, modeOverride?: RuntimeMode, catOverride?: CatalogItem[]) => {
+      const m = modeOverride ?? runtimeMode;
       setLoadingCase(true);
       setErrorBanner(null);
       try {
-        const resp = await fetch(`/api/cases/${encodeURIComponent(caseId)}/bundle`);
-        const data = await resp.json();
-        if (!resp.ok) throw new Error(data.error || "Failed to load case bundle.");
+        const data = await fetchCaseBundle(caseId, m);
         setUploadedStlB64(null);
         setActiveMeta(data.meta);
         setMesh(data.mesh);
@@ -117,14 +134,22 @@ export function App() {
           neck_offset_mode: "standard",
         };
         setSimParams(initParams);
-        await runSimulation(initParams, data.meta.case_id, null);
+        await runSimulation(
+          initParams,
+          data.meta.case_id,
+          null,
+          m,
+          data.mesh,
+          data.measurements,
+          catOverride ?? catalog
+        );
       } catch (err) {
         setErrorBanner(err instanceof Error ? err.message : "Failed to load case.");
       } finally {
         setLoadingCase(false);
       }
     },
-    [runSimulation]
+    [runtimeMode, catalog, runSimulation]
   );
 
   const handleUploadStl = async (file: File) => {
@@ -137,18 +162,13 @@ export function App() {
       for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
       const b64 = btoa(binary);
 
-      const form = new FormData();
-      form.append("file", file);
-      const resp = await fetch("/api/cases/upload-stl", { method: "POST", body: form });
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.error || data.detail || "Upload failed");
-
+      const data = await uploadStlBundle(file, runtimeMode);
       setUploadedStlB64(b64);
       setActiveMeta(data.meta);
       setMesh(data.mesh);
       setMeasurements(data.measurements);
       setPrediction(data.prediction);
-      setSavedSimulations([]);
+      setSavedSimulations(data.saved_simulations || []);
 
       const initParams: SimulationParamsState = {
         size_id: data.prediction.predicted_size_id,
@@ -159,7 +179,7 @@ export function App() {
         neck_offset_mode: "standard",
       };
       setSimParams(initParams);
-      await runSimulation(initParams, undefined, b64);
+      await runSimulation(initParams, undefined, b64, runtimeMode, data.mesh, data.measurements, catalog);
     } catch (err) {
       setErrorBanner(err instanceof Error ? err.message : "STL upload failed");
     } finally {
@@ -168,78 +188,45 @@ export function App() {
   };
 
   const refreshKitAndEvents = useCallback(
-    async (hospital: string, live: boolean) => {
-      const [kitResp, evResp, healthResp] = await Promise.all([
-        fetch("/api/kits/optimize", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ hospital, target_coverage: 0.95, margin: 1, include_live_events: live }),
-        }),
-        fetch(`/api/tracking/events?hospital=${encodeURIComponent(hospital)}`),
-        fetch("/api/health"),
-      ]);
-      const kitData = await kitResp.json();
-      const evData = await evResp.json();
-      const hData = await healthResp.json();
-
-      if (kitResp.ok && kitData.recommendation) {
-        setKitRec(kitData.recommendation);
-        setLiveEventsCount(kitData.live_events_incorporated || 0);
-        const qrResp = await fetch("/api/tracking/qr", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            case_id: activeMeta?.case_id || "DEMO-CASE",
-            hospital,
-            recommended_sizes: kitData.recommendation.recommended_sizes,
-            is_synthetic: true,
-          }),
-        });
-        const qrJson = await qrResp.json();
-        setQrDataUrl(qrJson.qr_data_url || null);
+    async (hospital: string, live: boolean, modeOverride?: RuntimeMode) => {
+      const m = modeOverride ?? runtimeMode;
+      const res = await fetchKitAndEventsApi(m, hospital, live, activeMeta?.case_id || "DEMO-CASE");
+      if (res.recommendation) {
+        setKitRec(res.recommendation);
+        setLiveEventsCount(res.liveEventsCount);
+        setQrDataUrl(res.qrDataUrl);
       }
-      if (evResp.ok) setEvents(evData.events || []);
-      if (healthResp.ok && hData.database) setDbHealth(hData.database);
+      setEvents(res.events);
+      if (res.dbHealth) setDbHealth(res.dbHealth);
     },
-    [activeMeta?.case_id]
+    [runtimeMode, activeMeta?.case_id]
   );
 
   useEffect(() => {
     const bootstrap = async () => {
       try {
-        const [casesResp, catResp, hospResp, aiResp, healthResp] = await Promise.all([
-          fetch("/api/cases"),
-          fetch("/api/catalog"),
-          fetch("/api/hospitals"),
-          fetch("/api/ai/models"),
-          fetch("/api/health"),
-        ]);
-        const casesData = await casesResp.json();
-        const catData = await catResp.json();
-        const hospData = await hospResp.json();
-        const aiData = await aiResp.json();
-        const healthData = await healthResp.json();
+        const detected = await detectRuntimeMode();
+        setRuntimeMode(detected.mode);
+        setDbHealth(detected.dbHealth);
+        setAiModels(detected.aiModels);
 
-        const loadedCases: CaseMeta[] = casesData.cases || [];
-        setCases(loadedCases);
-        setCatalog(catData.catalog || []);
-        const hospList: string[] = hospData.hospitals || [];
-        setHospitals(hospList);
-        setAiModels(aiData.models || []);
-        if (healthData.database) setDbHealth(healthData.database);
+        const init = await fetchInitialWorkspaceData(detected.mode);
+        setCases(init.cases);
+        setCatalog(init.catalog);
+        setHospitals(init.hospitals);
 
-        if (loadedCases.length > 0) {
-          await loadCaseBundle(loadedCases[0].case_id);
+        if (init.cases.length > 0) {
+          await loadCaseBundle(init.cases[0].case_id, detected.mode, init.catalog);
         }
-        if (hospList.length > 0) {
-          setSelectedHospital(hospList[0]);
+        if (init.hospitals.length > 0) {
+          setSelectedHospital(init.hospitals[0]);
         }
       } catch (err) {
-        setErrorBanner(err instanceof Error ? err.message : "Failed to connect to backend services.");
+        setErrorBanner(err instanceof Error ? err.message : "Failed to initialize workstation.");
       }
     };
     bootstrap();
-  }, [loadCaseBundle]);
+  }, []);
 
   useEffect(() => {
     if (selectedHospital) {
@@ -257,29 +244,22 @@ export function App() {
 
   const handleSaveSimulation = async (approved: boolean) => {
     if (!activeMeta || !simulation) return;
-    const resp = await fetch("/api/simulations/save", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        case_id: activeMeta.case_id,
-        implant_size_id: simParams.size_id,
-        varus_valgus_deg: simParams.varus_valgus_deg,
-        anteversion_deg: simParams.anteversion_deg,
-        seating_offset_mm: simParams.seating_offset_mm,
-        osteotomy_height_mm: simParams.osteotomy_height_mm,
-        neck_offset_mode: simParams.neck_offset_mode,
-        min_outer_wall_mm: simulation.min_outer_wall_mm,
-        min_endosteal_clearance_mm: simulation.min_endosteal_clearance_mm,
-        canal_fill_pct: simulation.canal_fill_pct,
-        fit_status: simulation.status,
-        surgeon_approved: approved,
-      }),
+    const history = await saveSimulationApi(runtimeMode, {
+      case_id: activeMeta.case_id,
+      implant_size_id: simParams.size_id,
+      varus_valgus_deg: simParams.varus_valgus_deg,
+      anteversion_deg: simParams.anteversion_deg,
+      seating_offset_mm: simParams.seating_offset_mm,
+      osteotomy_height_mm: simParams.osteotomy_height_mm,
+      neck_offset_mode: simParams.neck_offset_mode,
+      min_outer_wall_mm: simulation.min_outer_wall_mm,
+      min_endosteal_clearance_mm: simulation.min_endosteal_clearance_mm,
+      canal_fill_pct: simulation.canal_fill_pct,
+      fit_status: simulation.status,
+      surgeon_approved: approved,
     });
-    const data = await resp.json();
-    if (resp.ok) {
-      setSavedSimulations(data.history || []);
-      refreshKitAndEvents(selectedHospital, includeLiveEvents);
-    }
+    setSavedSimulations(history);
+    refreshKitAndEvents(selectedHospital, includeLiveEvents);
   };
 
   const handleLogEvent = async (payload: {
@@ -289,14 +269,8 @@ export function App() {
     event_type: "issued" | "used" | "returned";
     notes: string;
   }) => {
-    const resp = await fetch("/api/tracking/events", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (resp.ok) {
-      await refreshKitAndEvents(selectedHospital, includeLiveEvents);
-    }
+    await logTrackingEventApi(runtimeMode, payload);
+    await refreshKitAndEvents(selectedHospital, includeLiveEvents);
   };
 
   const copilotContext = useMemo(
@@ -373,6 +347,9 @@ export function App() {
         </div>
 
         <div className="flex items-center gap-2.5">
+          <span className="hidden rounded border border-slate-800 bg-[#111827] px-2 py-1 font-mono text-[10px] text-slate-400 md:inline">
+            {runtimeMode === "live_api" ? "API: NODE + FASTAPI" : "STATIC PAGES MODE"}
+          </span>
           {activeMeta && (
             <div className="hidden items-center gap-2 rounded border border-slate-800 bg-[#111827] px-2.5 py-1 font-mono text-[11px] sm:flex">
               <span className="text-slate-400">CASE:</span>
@@ -445,7 +422,9 @@ export function App() {
             <CaseImagingView
               cases={cases}
               activeMeta={activeMeta}
-              onSelectCase={loadCaseBundle}
+              apPreviewUrl={getMediaUrl("sample_xray_ap.png", runtimeMode)}
+              latPreviewUrl={getMediaUrl("sample_xray_lat.png", runtimeMode)}
+              onSelectCase={(cid) => loadCaseBundle(cid)}
               onUploadStl={handleUploadStl}
               onProceedToSimulator={() => setActiveTab("simulator")}
               loading={loadingCase}
@@ -503,6 +482,7 @@ export function App() {
         onClose={() => setCopilotOpen(false)}
         models={aiModels}
         contextSnapshot={copilotContext}
+        runtimeMode={runtimeMode}
       />
     </div>
   );

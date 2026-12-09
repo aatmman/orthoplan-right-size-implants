@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0",
+  "case_id": "sample_ct_totalseg_femur",
+  "anatomy": "hip_femur",
+  "modality": "ct",
+  "source_views": [
+    "3D_volume"
+  ],
+  "model_name": "TotalSegmentator",
+  "units": "mm",
+  "is_synthetic": true,
+  "fallback_mode": true,
+  "sha256": "36ac5af2872b4a1ea21cf33327bc92eb7fb99c79d8d29aa4c47807133829e35f",
+  "notes": "Synthetic CT TotalSegmentator demo bundle. Decision-support prototype, not for clinical use."
+}

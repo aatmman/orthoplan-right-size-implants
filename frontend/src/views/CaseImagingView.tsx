@@ -5,6 +5,8 @@ import type { CaseMeta } from "../types";
 interface Props {
   cases: CaseMeta[];
   activeMeta: CaseMeta | null;
+  apPreviewUrl: string;
+  latPreviewUrl: string;
   onSelectCase: (caseId: string) => Promise<void>;
   onUploadStl: (file: File) => Promise<void>;
   onProceedToSimulator: () => void;
@@ -41,6 +43,8 @@ const REAL_DATASETS = [
 export const CaseImagingView: React.FC<Props> = ({
   cases,
   activeMeta,
+  apPreviewUrl,
+  latPreviewUrl,
   onSelectCase,
   onUploadStl,
   onProceedToSimulator,
@@ -204,21 +208,13 @@ export const CaseImagingView: React.FC<Props> = ({
                 {activeMeta.has_ap_preview && (
                   <div className="grid grid-cols-2 gap-2.5">
                     <div className="overflow-hidden rounded border border-slate-800 bg-[#070B12]">
-                      <img
-                        src="/api/precomputed-media/sample_xray_ap.png"
-                        alt="Synthetic AP X-ray"
-                        className="w-full object-contain"
-                      />
+                      <img src={apPreviewUrl} alt="Synthetic AP X-ray" className="w-full object-contain" />
                       <div className="border-t border-slate-800 px-2 py-1 font-mono text-[10px] text-slate-400">
                         AP View (Synthetic)
                       </div>
                     </div>
                     <div className="overflow-hidden rounded border border-slate-800 bg-[#070B12]">
-                      <img
-                        src="/api/precomputed-media/sample_xray_lat.png"
-                        alt="Synthetic Lateral X-ray"
-                        className="w-full object-contain"
-                      />
+                      <img src={latPreviewUrl} alt="Synthetic Lateral X-ray" className="w-full object-contain" />
                       <div className="border-t border-slate-800 px-2 py-1 font-mono text-[10px] text-slate-400">
                         Lateral View (Synthetic)
                       </div>
