@@ -29,14 +29,14 @@ const renderInlineFormatting = (line: string): React.ReactNode[] => {
   return parts.map((part, i) => {
     if (part.startsWith("**") && part.endsWith("**")) {
       return (
-        <strong key={i} className="font-semibold text-slate-100">
+        <strong key={i} className="font-semibold text-ink">
           {part.slice(2, -2)}
         </strong>
       );
     }
     if (part.startsWith("`") && part.endsWith("`")) {
       return (
-        <code key={i} className="rounded bg-slate-800 px-1 py-0.5 font-mono text-[11px] text-sky-300">
+        <code key={i} className="rounded bg-subtle px-1 py-0.5 font-mono text-xs text-primary">
           {part.slice(1, -1)}
         </code>
       );
@@ -55,7 +55,7 @@ const FormattedCopilotText: React.FC<{ content: string }> = ({ content }) => {
         const cleanItalic = line.startsWith("_") && line.endsWith("_") ? line.slice(1, -1) : null;
         if (cleanItalic) {
           return (
-            <p key={idx} className="text-[11px] italic text-slate-400">
+            <p key={idx} className="text-xs italic text-ink-secondary">
               {renderInlineFormatting(cleanItalic)}
             </p>
           );
@@ -63,7 +63,7 @@ const FormattedCopilotText: React.FC<{ content: string }> = ({ content }) => {
         if (line.startsWith("- ")) {
           return (
             <div key={idx} className="flex gap-1.5 pl-1">
-              <span className="text-sky-400">•</span>
+              <span className="text-primary">•</span>
               <div>{renderInlineFormatting(line.slice(2))}</div>
             </div>
           );
@@ -83,7 +83,7 @@ export const CopilotDrawer: React.FC<Props> = ({ open, onClose, models, contextS
       role: "assistant",
       content:
         "OrthoCopilot active. I receive live patient geometry, 3D simulator stem clearances, and hospital kit metrics on every query. Ask about cortical clearance, alignment adjustments, or kit sizing.",
-      meta: "Context-Aware · System Snapshot Attached",
+      meta: "Context-aware · System snapshot attached",
     },
   ]);
 
@@ -128,77 +128,79 @@ export const CopilotDrawer: React.FC<Props> = ({ open, onClose, models, contextS
   const activeModelMeta = models.find((m) => m.id === selectedModel);
 
   return (
-    <aside className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-slate-800 bg-[#0D1320] shadow-2xl">
-      <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
-        <div className="flex items-center gap-2">
-          <Bot className="h-4 w-4 text-sky-400" />
+    <aside className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-line bg-surface shadow-elevated">
+      <div className="flex items-center justify-between border-b border-line px-4 py-3.5">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-soft text-primary">
+            <Bot className="h-4 w-4" />
+          </div>
           <div>
-            <div className="text-sm font-semibold tracking-tight text-slate-100">OrthoCopilot</div>
-            <div className="text-[11px] font-mono text-slate-400">Live Case & Simulator Context Attached</div>
+            <div className="text-sm font-semibold text-ink">OrthoCopilot</div>
+            <div className="text-xs text-ink-secondary">Live case & simulator context attached</div>
           </div>
         </div>
         <button
+          type="button"
           onClick={onClose}
-          className="rounded p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+          className="rounded-lg p-1.5 text-ink-secondary hover:bg-subtle hover:text-ink"
           aria-label="Close Copilot"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
-      <div className="border-b border-slate-800 bg-[#111827] px-4 py-2.5">
-        <label className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-slate-400">
-          Inference Model
-        </label>
+      <div className="border-b border-line bg-subtle/50 px-4 py-3">
+        <label className="mb-1 block text-xs font-medium text-ink-secondary">Inference model</label>
         <select
           value={selectedModel}
           onChange={(e) => setSelectedModel(e.target.value)}
-          className="w-full rounded border border-slate-700 bg-[#090D16] px-2.5 py-1.5 text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
+          className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-primary focus:outline-none"
         >
           {models.map((m) => (
             <option key={m.id} value={m.id}>
-              {m.label} {m.configured ? "● Ready" : "○ Local Rules Fallback"}
+              {m.label} {m.configured ? "● Ready" : "○ Local rules fallback"}
             </option>
           ))}
         </select>
         {activeModelMeta && (
-          <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-400">
+          <div className="mt-1.5 flex items-center justify-between text-xs text-ink-secondary">
             <span>{activeModelMeta.role}</span>
-            <span className="font-mono text-slate-500">{activeModelMeta.envVar}</span>
+            <span className="font-mono text-ink-muted">{activeModelMeta.envVar}</span>
           </div>
         )}
       </div>
 
-      <div className="flex flex-wrap gap-1.5 border-b border-slate-800 px-4 py-2">
+      <div className="flex flex-wrap gap-1.5 border-b border-line px-4 py-2.5">
         {QUICK_PROMPTS.map((qp) => (
           <button
             key={qp}
+            type="button"
             onClick={() => sendMessage(qp)}
             disabled={loading}
-            className="inline-flex items-center gap-1 rounded border border-slate-700 bg-[#131B2B] px-2 py-1 text-[11px] text-slate-300 hover:border-sky-500/60 hover:text-sky-300 disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 text-xs text-ink-secondary transition-colors hover:border-primary/40 hover:bg-primary-soft hover:text-primary disabled:opacity-50"
           >
-            <Sparkles className="h-3 w-3 text-sky-400" />
+            <Sparkles className="h-3 w-3 text-primary" />
             {qp}
           </button>
         ))}
       </div>
 
-      <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3 text-xs leading-relaxed">
+      <div className="flex-1 space-y-3 overflow-y-auto bg-app/50 px-4 py-3 text-sm leading-relaxed">
         {messages.map((msg, idx) => (
           <div
             key={idx}
-            className={`rounded border p-3 ${
+            className={`rounded-card border p-3.5 shadow-sm ${
               msg.role === "user"
-                ? "ml-6 border-sky-500/30 bg-sky-950/30 text-slate-100"
-                : "mr-2 border-slate-800 bg-[#111827] text-slate-200"
+                ? "ml-6 border-primary/20 bg-primary-soft text-ink"
+                : "mr-2 border-line bg-surface text-ink"
             }`}
           >
             <FormattedCopilotText content={msg.content} />
-            {msg.meta && <div className="mt-1.5 font-mono text-[10px] text-slate-500">{msg.meta}</div>}
+            {msg.meta && <div className="mt-1.5 text-xs text-ink-muted">{msg.meta}</div>}
           </div>
         ))}
         {loading && (
-          <div className="rounded border border-slate-800 bg-[#111827] p-3 font-mono text-xs text-sky-400">
+          <div className="rounded-card border border-line bg-surface p-3.5 text-xs font-medium text-primary">
             Evaluating live surgical telemetry...
           </div>
         )}
@@ -209,21 +211,22 @@ export const CopilotDrawer: React.FC<Props> = ({ open, onClose, models, contextS
           e.preventDefault();
           sendMessage(input);
         }}
-        className="border-t border-slate-800 bg-[#111827] p-3"
+        className="border-t border-line bg-surface p-3"
       >
         <div className="flex gap-2">
           <input
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask about fit, breach risk, angles, or kit..."
-            className="flex-1 rounded border border-slate-700 bg-[#090D16] px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+            className="flex-1 rounded-lg border border-line bg-subtle/40 px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-primary focus:bg-surface focus:outline-none"
           />
           <button
             type="submit"
             disabled={loading || !input.trim()}
-            className="inline-flex items-center gap-1.5 rounded bg-sky-600 px-3 py-2 text-xs font-medium text-white hover:bg-sky-500 disabled:opacity-50"
+            aria-label="Send message"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-medium text-white hover:bg-primary-hover disabled:opacity-50"
           >
-            <Send className="h-3.5 w-3.5" />
+            <Send className="h-4 w-4" />
           </button>
         </div>
       </form>

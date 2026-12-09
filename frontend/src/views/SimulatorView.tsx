@@ -1,10 +1,24 @@
-import React, { useState } from "react";
-import { AlertOctagon, CheckCircle2, RotateCcw, Save, ShieldAlert } from "lucide-react";
+import React, { Suspense, lazy, useEffect, useState } from "react";
 import {
-  type BoneRenderMode,
-  type CameraPreset,
-  SurgicalViewport3D,
-} from "../components/SurgicalViewport3D";
+  AlertOctagon,
+  Camera,
+  CheckCircle2,
+  Compass,
+  Layers,
+  MoveVertical,
+  Play,
+  RotateCcw,
+  Save,
+  Scissors,
+  ShieldAlert,
+} from "lucide-react";
+import { ImplantExplainPanel, TOUR_STEPS } from "../components/ImplantExplainPanel";
+import type { AnatomyPartId, BoneRenderMode, CameraPreset } from "../components/SurgicalViewport3D";
+import { Card, InfoBanner, SegmentedControl, Skeleton, Slider, Stat } from "../components/ui";
+
+const LazySurgicalViewport3D = lazy(() =>
+  import("../components/SurgicalViewport3D").then((m) => ({ default: m.SurgicalViewport3D }))
+);
 import type {
   CatalogItem,
   FemurMeasurements,
@@ -29,22 +43,29 @@ interface Props {
   simLoading: boolean;
 }
 
-const STATUS_BADGE: Record<SimulationResult["status"], { label: string; cls: string }> = {
+const STATUS_BANNER: Record<
+  SimulationResult["status"],
+  { title: string; summary: string; tone: "success" | "warning" | "danger" }
+> = {
   OPTIMAL_FIT: {
-    label: "OPTIMAL PRESS-FIT",
-    cls: "border-teal-500/40 bg-teal-950/50 text-teal-300",
+    title: "Optimal press-fit:",
+    summary: "Endosteal clearance and canal fill are within the target pre-op window.",
+    tone: "success",
   },
   TIGHT_PRESS_FIT: {
-    label: "TIGHT PRESS-FIT",
-    cls: "border-amber-500/40 bg-amber-950/50 text-amber-300",
+    title: "Tight press-fit:",
+    summary: "Minimal endosteal margin (<0.8 mm). Monitor hoop stress during broaching or consider downsizing.",
+    tone: "warning",
   },
   CORTICAL_BREACH_RISK: {
-    label: "CORTICAL BREACH RISK",
-    cls: "border-red-500/50 bg-red-950/60 text-red-300",
+    title: "Cortical breach risk:",
+    summary: "Stem contacts or breaches estimated endosteal cortex. Downsize by 1 or adjust varus/valgus tilt.",
+    tone: "danger",
   },
   UNDERSIZED_LOOSE: {
-    label: "UNDERSIZED / LOW FILL",
-    cls: "border-amber-500/40 bg-amber-950/50 text-amber-300",
+    title: "Undersized / loose fit:",
+    summary: "Canal fill is below 72%, increasing risk of axial subsidence or micromotion.",
+    tone: "warning",
   },
 };
 
@@ -62,12 +83,59 @@ export const SimulatorView: React.FC<Props> = ({
   simLoading,
 }) => {
   const [boneMode, setBoneMode] = useState<BoneRenderMode>("translucent");
+  const [showBone, setShowBone] = useState(true);
+  const [showImplant, setShowImplant] = useState(true);
   const [showAxes, setShowAxes] = useState(true);
   const [showSphere, setShowSphere] = useState(true);
   const [showOsteotomy, setShowOsteotomy] = useState(true);
+  const [showCallouts, setShowCallouts] = useState(true);
+  const [showMeasurements, setShowMeasurements] = useState(false);
+  const [showClearanceHeatmap, setShowClearanceHeatmap] = useState(false);
+
+  const [explodePct, setExplodePct] = useState(0);
+  const [separateBone, setSeparateBone] = useState(true);
+  const [crossSectionPct, setCrossSectionPct] = useState(0);
+
+  const [selectedPart, setSelectedPart] = useState<AnatomyPartId | null>(null);
+  const [hoveredPart, setHoveredPart] = useState<AnatomyPartId | null>(null);
+  const [tourActive, setTourActive] = useState(false);
+  const [tourStepIdx, setTourStepIdx] = useState(0);
+  const [tourPlaying, setTourPlaying] = useState(false);
+
   const [cameraPreset, setCameraPreset] = useState<CameraPreset>("default");
   const [presetNonce, setPresetNonce] = useState(0);
+  const [screenshotNonce, setScreenshotNonce] = useState(0);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
+
+  const activeCatalogRow = catalog.find((c) => c.size_id === simParams.size_id) ?? prediction.catalog_match;
+
+  // Guided Tour auto-advance
+  useEffect(() => {
+    if (!tourActive || !tourPlaying) return;
+    const timer = window.setInterval(() => {
+      setTourStepIdx((prev) => {
+        const next = (prev + 1) % TOUR_STEPS.length;
+        setSelectedPart(TOUR_STEPS[next].id);
+        return next;
+      });
+    }, 4500);
+    return () => window.clearInterval(timer);
+  }, [tourActive, tourPlaying]);
+
+  const startGuidedTour = () => {
+    setTourActive(true);
+    setTourStepIdx(0);
+    setSelectedPart(TOUR_STEPS[0].id);
+    setExplodePct(75);
+    setShowCallouts(true);
+    setTourPlaying(true);
+  };
+
+  const handleAssemble = () => {
+    setExplodePct(0);
+    setTourActive(false);
+    setTourPlaying(false);
+  };
 
   const selectPreset = (preset: CameraPreset) => {
     setCameraPreset(preset);
@@ -91,140 +159,302 @@ export const SimulatorView: React.FC<Props> = ({
     setTimeout(() => setSaveMessage(null), 3500);
   };
 
-  const badge = simulation ? STATUS_BADGE[simulation.status] : null;
+  const statusMeta = simulation ? STATUS_BANNER[simulation.status] : null;
+  const activeExplainPart = selectedPart ?? hoveredPart;
 
   return (
-    <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-4">
-        <div className="rounded border border-slate-800 bg-[#111827] px-3.5 py-2.5">
-          <div className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
-            Femoral Head Ø (approx., demo-grade)
-          </div>
-          <div className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-slate-100">
-            {measurements.head_diameter_mm.toFixed(1)} <span className="text-xs text-slate-400">mm</span>
-          </div>
-        </div>
-        <div className="rounded border border-slate-800 bg-[#111827] px-3.5 py-2.5">
-          <div className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
-            Neck-Shaft Angle (approx., demo-grade)
-          </div>
-          <div className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-slate-100">
-            {measurements.neck_shaft_angle_deg.toFixed(1)}°
-          </div>
-        </div>
-        <div className="rounded border border-slate-800 bg-[#111827] px-3.5 py-2.5">
-          <div className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
-            Canal Width (approx., demo-grade)
-          </div>
-          <div className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-slate-100">
-            {measurements.canal_width_mm.toFixed(1)} <span className="text-xs text-slate-400">mm</span>
-          </div>
-        </div>
-        <div className="rounded border border-slate-800 bg-[#111827] px-3.5 py-2.5">
-          <div className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
-            Sphere Fit RMSE / Vertices
-          </div>
-          <div className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-sky-300">
-            {measurements.sphere_fit_rmse_mm.toFixed(2)} mm{" "}
-            <span className="text-xs text-slate-400">({measurements.quality.vertex_count}v)</span>
-          </div>
-        </div>
-      </div>
+    <div className="space-y-5">
+      {/* Fit Status Banner */}
+      {statusMeta && (
+        <InfoBanner tone={statusMeta.tone} title={statusMeta.title}>
+          {statusMeta.summary}
+        </InfoBanner>
+      )}
 
-      <div className="grid gap-4 lg:grid-cols-12">
+      {/* Four Fit Telemetry Metric Cards with Info Tooltips */}
+      {simulation ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Stat
+            label="Min endosteal clearance"
+            value={simulation.min_endosteal_clearance_mm.toFixed(2)}
+            unit="mm"
+            tone={
+              simulation.min_endosteal_clearance_mm < 0
+                ? "danger"
+                : simulation.min_endosteal_clearance_mm < 0.8
+                  ? "warning"
+                  : "accent"
+            }
+            helper="Healthy range: ≥ 0.8 mm"
+            tooltip="Minimum radial distance between the stem body and the estimated inner cortical wall. Healthy range: ≥ 0.8 mm (negative indicates breach risk)."
+          />
+          <Stat
+            label="Canal fill"
+            value={simulation.canal_fill_pct.toFixed(1)}
+            unit="%"
+            tone={simulation.canal_fill_pct < 72 ? "warning" : "primary"}
+            helper="Healthy range: 72% – 95%"
+            tooltip="Percentage of the endosteal canal occupied by the stem width. Healthy range: 72% – 95% for stable press-fit without hoop fracture."
+          />
+          <Stat
+            label="Leg length Δ"
+            value={`${simulation.leg_length_delta_mm >= 0 ? "+" : ""}${simulation.leg_length_delta_mm.toFixed(1)}`}
+            unit="mm"
+            tone={Math.abs(simulation.leg_length_delta_mm) > 5 ? "warning" : "default"}
+            helper="Target window: ±5.0 mm"
+            tooltip="Predicted change in leg length along the femoral shaft axis compared to native head center. Target window: within ±5.0 mm."
+          />
+          <Stat
+            label="Femoral offset Δ"
+            value={`${simulation.femoral_offset_delta_mm >= 0 ? "+" : ""}${simulation.femoral_offset_delta_mm.toFixed(1)}`}
+            unit="mm"
+            tone={Math.abs(simulation.femoral_offset_delta_mm) > 6 ? "warning" : "default"}
+            helper="Target window: ±6.0 mm"
+            tooltip="Medial-lateral shift of the femoral head center relative to the shaft axis. Healthy range: within ±6.0 mm to preserve abductor tension."
+          />
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Stat label="Femoral head Ø" value={measurements.head_diameter_mm.toFixed(1)} unit="mm" helper="Approximate, demo-grade" />
+          <Stat label="Neck-shaft angle" value={measurements.neck_shaft_angle_deg.toFixed(1)} unit="°" helper="Approximate, demo-grade" />
+          <Stat label="Canal width" value={measurements.canal_width_mm.toFixed(1)} unit="mm" helper="Approximate, demo-grade" />
+          <Stat label="Sphere fit RMSE" value={measurements.sphere_fit_rmse_mm.toFixed(2)} unit="mm" tone="primary" />
+        </div>
+      )}
+
+      <div className="grid gap-5 lg:grid-cols-12">
         {/* 3D Viewport Column */}
-        <div className="flex flex-col space-y-2.5 lg:col-span-7">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-800 bg-[#111827] px-3 py-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(["default", "ap", "lateral", "axial"] as CameraPreset[]).map((p) => (
-                <button
-                  key={p}
-                  onClick={() => selectPreset(p)}
-                  className={`rounded border px-2 py-1 font-mono text-[11px] uppercase ${
-                    cameraPreset === p
-                      ? "border-sky-500 bg-sky-950/50 text-sky-300"
-                      : "border-slate-700 bg-[#0B101B] text-slate-300 hover:border-slate-600"
-                  }`}
-                >
-                  {p === "default" ? "3/4 View" : p}
-                </button>
-              ))}
+        <div className="flex flex-col space-y-3 lg:col-span-7">
+          {/* Camera & Render Toolbar */}
+          <Card padding="sm" className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <SegmentedControl
+                ariaLabel="Camera preset"
+                value={cameraPreset}
+                onChange={selectPreset}
+                options={[
+                  { value: "default", label: "3/4 View" },
+                  { value: "ap", label: "AP" },
+                  { value: "lateral", label: "Lateral" },
+                  { value: "axial", label: "Axial" },
+                ]}
+              />
+              <button
+                type="button"
+                onClick={() => selectPreset("default")}
+                title="Reset camera"
+                className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink"
+              >
+                <RotateCcw className="h-3.5 w-3.5" /> Reset view
+              </button>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(["translucent", "solid", "wireframe"] as BoneRenderMode[]).map((m) => (
-                <button
-                  key={m}
-                  onClick={() => setBoneMode(m)}
-                  className={`rounded border px-2 py-1 font-mono text-[11px] capitalize ${
-                    boneMode === m
-                      ? "border-teal-500 bg-teal-950/50 text-teal-300"
-                      : "border-slate-700 bg-[#0B101B] text-slate-400 hover:text-slate-200"
-                  }`}
-                >
-                  {m}
-                </button>
-              ))}
+
+            <div className="flex flex-wrap items-center gap-2">
+              <SegmentedControl
+                ariaLabel="Bone render mode"
+                value={boneMode}
+                onChange={setBoneMode}
+                options={[
+                  { value: "translucent", label: "Translucent" },
+                  { value: "solid", label: "Solid" },
+                  { value: "wireframe", label: "Wireframe" },
+                ]}
+              />
+              <button
+                type="button"
+                onClick={() => setScreenshotNonce((n) => n + 1)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:border-primary/40 hover:text-primary"
+              >
+                <Camera className="h-3.5 w-3.5" /> Export PNG
+              </button>
             </div>
+          </Card>
+
+          {/* 3D Canvas (Lazy-loaded for fast initial bundle) */}
+          <div className="h-[460px] sm:h-[540px]">
+            <Suspense fallback={<Skeleton className="h-full w-full rounded-card" />}>
+              <LazySurgicalViewport3D
+                mesh={mesh}
+                measurements={measurements}
+                simulation={simulation}
+                catalogRow={activeCatalogRow}
+                boneMode={boneMode}
+                showBone={showBone}
+                showImplant={showImplant}
+                showAxes={showAxes}
+                showSphere={showSphere}
+                showOsteotomy={showOsteotomy}
+                showCallouts={showCallouts}
+                showMeasurements={showMeasurements}
+                showClearanceHeatmap={showClearanceHeatmap}
+                explodePct={explodePct}
+                separateBone={separateBone}
+                crossSectionPct={crossSectionPct}
+                selectedPart={selectedPart}
+                hoveredPart={hoveredPart}
+                onSelectPart={(p) => {
+                  setTourActive(false);
+                  setTourPlaying(false);
+                  setSelectedPart((prev) => (prev === p ? null : p));
+                }}
+                onHoverPart={setHoveredPart}
+                cameraPreset={cameraPreset}
+                presetNonce={presetNonce}
+                screenshotNonce={screenshotNonce}
+              />
+            </Suspense>
           </div>
 
-          <div className="h-[420px] sm:h-[500px]">
-            <SurgicalViewport3D
-              mesh={mesh}
+          {/* Exploded View + Cross-Section + Guided Tour Controls */}
+          <Card padding="sm" className="space-y-3">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+                    <Layers className="h-3.5 w-3.5 text-primary" /> Exploded view
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={handleAssemble}
+                      className="rounded-md border border-line bg-subtle px-2 py-0.5 text-xs font-medium text-ink-secondary hover:text-ink"
+                    >
+                      Assemble
+                    </button>
+                    <button
+                      type="button"
+                      onClick={startGuidedTour}
+                      className="inline-flex items-center gap-1 rounded-md bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary hover:bg-primary hover:text-white"
+                    >
+                      <Play className="h-3 w-3" /> Guided tour
+                    </button>
+                  </div>
+                </div>
+                <Slider
+                  label="Separation"
+                  value={explodePct}
+                  min={0}
+                  max={100}
+                  step={1}
+                  unit="%"
+                  ticks={[0, 50, 100]}
+                  onChange={setExplodePct}
+                />
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-secondary">
+                  <input
+                    type="checkbox"
+                    checked={separateBone}
+                    onChange={(e) => setSeparateBone(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-line-strong text-primary"
+                  />
+                  Slide femur cortex aside during explode
+                </label>
+              </div>
+
+              <div className="space-y-2 border-t border-line pt-3 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+                    <Scissors className="h-3.5 w-3.5 text-accent" /> Canal cross-section
+                  </span>
+                  {crossSectionPct > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setCrossSectionPct(0)}
+                      className="text-xs font-medium text-primary hover:underline"
+                    >
+                      Full bone
+                    </button>
+                  )}
+                </div>
+                <Slider
+                  label="Bone slice depth"
+                  value={crossSectionPct}
+                  min={0}
+                  max={100}
+                  step={1}
+                  unit="%"
+                  ticks={[0, 50, 100]}
+                  onChange={setCrossSectionPct}
+                />
+              </div>
+            </div>
+
+            {/* Layer Toggles */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-3 text-xs font-medium text-ink-secondary">
+              {[
+                { label: "Bone", checked: showBone, set: setShowBone },
+                { label: "Implant", checked: showImplant, set: setShowImplant },
+                { label: "Callouts", checked: showCallouts, set: setShowCallouts },
+                { label: "Clearance heatmap", checked: showClearanceHeatmap, set: setShowClearanceHeatmap },
+                { label: "mm overlay", checked: showMeasurements, set: setShowMeasurements },
+                { label: "Osteotomy plane", checked: showOsteotomy, set: setShowOsteotomy },
+                { label: "Head sphere", checked: showSphere, set: setShowSphere },
+                { label: "Axes", checked: showAxes, set: setShowAxes },
+              ].map((t) => (
+                <label key={t.label} className="flex cursor-pointer items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={t.checked}
+                    onChange={(e) => t.set(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-line-strong text-primary focus:ring-primary/40"
+                  />
+                  {t.label}
+                </label>
+              ))}
+            </div>
+          </Card>
+
+          {/* Interactive Component Explain Panel & Guided Tour */}
+          {activeExplainPart && (
+            <ImplantExplainPanel
+              part={activeExplainPart}
+              catalogRow={activeCatalogRow}
               measurements={measurements}
               simulation={simulation}
-              boneMode={boneMode}
-              showAxes={showAxes}
-              showSphere={showSphere}
-              showOsteotomy={showOsteotomy}
-              cameraPreset={cameraPreset}
-              presetNonce={presetNonce}
+              tourActive={tourActive}
+              tourPlaying={tourPlaying}
+              onToggleTourPlay={() => setTourPlaying((p) => !p)}
+              onTourPrev={() => {
+                const prev = (tourStepIdx - 1 + TOUR_STEPS.length) % TOUR_STEPS.length;
+                setTourStepIdx(prev);
+                setSelectedPart(TOUR_STEPS[prev].id);
+              }}
+              onTourNext={() => {
+                const next = (tourStepIdx + 1) % TOUR_STEPS.length;
+                setTourStepIdx(next);
+                setSelectedPart(TOUR_STEPS[next].id);
+              }}
+              onClose={() => {
+                setSelectedPart(null);
+                setTourActive(false);
+                setTourPlaying(false);
+              }}
             />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-4 rounded border border-slate-800 bg-[#111827] px-3.5 py-2 text-xs text-slate-300">
-            <label className="flex cursor-pointer items-center gap-1.5">
-              <input type="checkbox" checked={showOsteotomy} onChange={(e) => setShowOsteotomy(e.target.checked)} />
-              Osteotomy Cut Plane
-            </label>
-            <label className="flex cursor-pointer items-center gap-1.5">
-              <input type="checkbox" checked={showSphere} onChange={(e) => setShowSphere(e.target.checked)} />
-              Femoral Head Sphere Fit
-            </label>
-            <label className="flex cursor-pointer items-center gap-1.5">
-              <input type="checkbox" checked={showAxes} onChange={(e) => setShowAxes(e.target.checked)} />
-              Shaft & Neck Axes
-            </label>
-          </div>
+          )}
         </div>
 
         {/* Surgical Simulator Inspector */}
-        <div className="space-y-3 lg:col-span-5">
-          <div className="rounded border border-slate-800 bg-[#111827] p-4">
-            <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="space-y-4 lg:col-span-5">
+          <Card>
+            <div className="mb-4 flex items-start justify-between gap-2">
               <div>
-                <h2 className="text-sm font-semibold text-slate-100">Pre-Op Implant Fit Simulator</h2>
-                <div className="text-[11px] text-slate-400">
-                  Eliminates manual OR sizing trials · Approximate, demo-grade
+                <h2 className="text-base font-semibold text-ink">Pre-op implant fit controls</h2>
+                <div className="text-xs text-ink-secondary">
+                  Approximate, demo-grade · Adjust size, alignment & placement
                 </div>
               </div>
-              {badge && (
-                <span className={`rounded border px-2 py-0.5 font-mono text-[10px] font-semibold ${badge.cls}`}>
-                  {badge.label}
-                </span>
-              )}
+              <button
+                type="button"
+                onClick={resetAlignment}
+                className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary-soft"
+              >
+                <RotateCcw className="h-3.5 w-3.5" /> Reset
+              </button>
             </div>
 
             {/* Predicted ±1 Quick Selector + Full Catalog Dropdown */}
-            <div className="mb-3 space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-400">Predicted ±1 Surgical Bracket</span>
-                <button
-                  onClick={resetAlignment}
-                  className="inline-flex items-center gap-1 font-mono text-[11px] text-sky-400 hover:text-sky-300"
-                >
-                  <RotateCcw className="h-3 w-3" /> Reset
-                </button>
-              </div>
+            <div className="mb-4 space-y-2.5">
+              <div className="text-xs font-medium text-ink-secondary">Predicted ±1 surgical bracket</div>
               <div className="grid grid-cols-3 gap-2">
                 {prediction.margin_sizes.map((sid) => {
                   const active = simParams.size_id === sid;
@@ -232,11 +462,12 @@ export const SimulatorView: React.FC<Props> = ({
                   return (
                     <button
                       key={sid}
+                      type="button"
                       onClick={() => onChangeParams({ ...simParams, size_id: sid })}
-                      className={`rounded border px-2 py-1.5 font-mono text-xs ${
+                      className={`rounded-lg border px-2.5 py-2 font-mono text-xs font-medium transition-colors ${
                         active
-                          ? "border-sky-500 bg-sky-950/50 font-semibold text-sky-300"
-                          : "border-slate-700 bg-[#0B101B] text-slate-300 hover:border-slate-600"
+                          ? "border-primary bg-primary-soft font-semibold text-primary"
+                          : "border-line bg-surface text-ink-secondary hover:border-line-strong hover:text-ink"
                       }`}
                     >
                       Size {String(sid).padStart(2, "0")} {isPrimary ? "★" : ""}
@@ -246,9 +477,10 @@ export const SimulatorView: React.FC<Props> = ({
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <select
+                  aria-label="Implant stem size"
                   value={simParams.size_id}
                   onChange={(e) => onChangeParams({ ...simParams, size_id: Number(e.target.value) })}
-                  className="rounded border border-slate-700 bg-[#0B101B] px-2.5 py-1.5 font-mono text-xs text-slate-100"
+                  className="rounded-lg border border-line bg-surface px-2.5 py-2 text-xs text-ink focus:border-primary focus:outline-none"
                 >
                   {catalog.map((c) => (
                     <option key={c.size_id} value={c.size_id}>
@@ -257,126 +489,90 @@ export const SimulatorView: React.FC<Props> = ({
                   ))}
                 </select>
                 <select
+                  aria-label="Neck offset mode"
                   value={simParams.neck_offset_mode}
                   onChange={(e) =>
                     onChangeParams({ ...simParams, neck_offset_mode: e.target.value as "standard" | "high" })
                   }
-                  className="rounded border border-slate-700 bg-[#0B101B] px-2.5 py-1.5 font-mono text-xs text-slate-100"
+                  className="rounded-lg border border-line bg-surface px-2.5 py-2 text-xs text-ink focus:border-primary focus:outline-none"
                 >
-                  <option value="standard">Standard Neck Offset</option>
-                  <option value="high">High Offset (+4 mm)</option>
+                  <option value="standard">Standard neck offset</option>
+                  <option value="high">High offset (+4 mm)</option>
                 </select>
               </div>
             </div>
 
-            {/* Alignment Sliders */}
-            <div className="space-y-2.5 border-t border-slate-800 pt-3 text-xs">
-              <div>
-                <div className="mb-1 flex justify-between font-mono text-[11px]">
-                  <span className="text-slate-300">Varus / Valgus Tilt</span>
-                  <span className="tabular-nums text-sky-300">{simParams.varus_valgus_deg.toFixed(1)}°</span>
-                </div>
-                <input
-                  type="range"
-                  min={-6}
-                  max={6}
-                  step={0.5}
-                  value={simParams.varus_valgus_deg}
-                  onChange={(e) => onChangeParams({ ...simParams, varus_valgus_deg: Number(e.target.value) })}
-                  className="surgical-slider w-full"
-                />
+            {/* Grouped Sliders: Alignment */}
+            <div className="space-y-3.5 border-t border-line pt-4">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+                <Compass className="h-3.5 w-3.5 text-primary" />
+                <span>Alignment</span>
               </div>
-              <div>
-                <div className="mb-1 flex justify-between font-mono text-[11px]">
-                  <span className="text-slate-300">Femoral Anteversion</span>
-                  <span className="tabular-nums text-sky-300">{simParams.anteversion_deg.toFixed(0)}°</span>
-                </div>
-                <input
-                  type="range"
-                  min={-10}
-                  max={30}
-                  step={1}
-                  value={simParams.anteversion_deg}
-                  onChange={(e) => onChangeParams({ ...simParams, anteversion_deg: Number(e.target.value) })}
-                  className="surgical-slider w-full"
-                />
-              </div>
-              <div>
-                <div className="mb-1 flex justify-between font-mono text-[11px]">
-                  <span className="text-slate-300">Axial Seating Depth</span>
-                  <span className="tabular-nums text-sky-300">{simParams.seating_offset_mm.toFixed(1)} mm</span>
-                </div>
-                <input
-                  type="range"
-                  min={-8}
-                  max={8}
-                  step={0.5}
-                  value={simParams.seating_offset_mm}
-                  onChange={(e) => onChangeParams({ ...simParams, seating_offset_mm: Number(e.target.value) })}
-                  className="surgical-slider w-full"
-                />
-              </div>
-              <div>
-                <div className="mb-1 flex justify-between font-mono text-[11px]">
-                  <span className="text-slate-300">Osteotomy Resection Height</span>
-                  <span className="tabular-nums text-teal-300">{simParams.osteotomy_height_mm.toFixed(1)} mm</span>
-                </div>
-                <input
-                  type="range"
-                  min={-6}
-                  max={6}
-                  step={0.5}
-                  value={simParams.osteotomy_height_mm}
-                  onChange={(e) => onChangeParams({ ...simParams, osteotomy_height_mm: Number(e.target.value) })}
-                  className="surgical-slider w-full"
-                />
-              </div>
+              <Slider
+                label="Varus / valgus tilt"
+                value={simParams.varus_valgus_deg}
+                min={-6}
+                max={6}
+                step={0.5}
+                unit="°"
+                ticks={[-6, 0, 6]}
+                formatValue={(v) => v.toFixed(1)}
+                onChange={(val) => onChangeParams({ ...simParams, varus_valgus_deg: val })}
+              />
+              <Slider
+                label="Femoral anteversion"
+                value={simParams.anteversion_deg}
+                min={-10}
+                max={30}
+                step={1}
+                unit="°"
+                ticks={[-10, 10, 30]}
+                formatValue={(v) => v.toFixed(0)}
+                onChange={(val) => onChangeParams({ ...simParams, anteversion_deg: val })}
+              />
             </div>
 
-            {/* Real-time Fit Telemetry */}
-            {simulation && (
-              <div className="mt-3 space-y-2 border-t border-slate-800 pt-3">
-                <div className="grid grid-cols-2 gap-2 font-mono text-xs">
-                  <div className="rounded border border-slate-800 bg-[#0B101B] p-2">
-                    <div className="text-[10px] text-slate-400">Min Endosteal Clearance</div>
-                    <div
-                      className={`text-sm font-semibold tabular-nums ${
-                        simulation.min_endosteal_clearance_mm < 0 ? "text-red-400" : "text-teal-300"
-                      }`}
-                    >
-                      {simulation.min_endosteal_clearance_mm.toFixed(2)} mm
-                    </div>
-                  </div>
-                  <div className="rounded border border-slate-800 bg-[#0B101B] p-2">
-                    <div className="text-[10px] text-slate-400">Canal Fill %</div>
-                    <div className="text-sm font-semibold tabular-nums text-sky-300">
-                      {simulation.canal_fill_pct.toFixed(1)}%
-                    </div>
-                  </div>
-                  <div className="rounded border border-slate-800 bg-[#0B101B] p-2">
-                    <div className="text-[10px] text-slate-400">Leg Length Δ</div>
-                    <div className="text-sm font-semibold tabular-nums text-slate-200">
-                      {simulation.leg_length_delta_mm >= 0 ? "+" : ""}
-                      {simulation.leg_length_delta_mm.toFixed(1)} mm
-                    </div>
-                  </div>
-                  <div className="rounded border border-slate-800 bg-[#0B101B] p-2">
-                    <div className="text-[10px] text-slate-400">Femoral Offset Δ</div>
-                    <div className="text-sm font-semibold tabular-nums text-slate-200">
-                      {simulation.femoral_offset_delta_mm >= 0 ? "+" : ""}
-                      {simulation.femoral_offset_delta_mm.toFixed(1)} mm
-                    </div>
-                  </div>
-                </div>
+            {/* Grouped Sliders: Placement */}
+            <div className="mt-4 space-y-3.5 border-t border-line pt-4">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+                <MoveVertical className="h-3.5 w-3.5 text-accent" />
+                <span>Placement</span>
+              </div>
+              <Slider
+                label="Axial seating depth"
+                value={simParams.seating_offset_mm}
+                min={-8}
+                max={8}
+                step={0.5}
+                unit="mm"
+                ticks={[-8, 0, 8]}
+                formatValue={(v) => v.toFixed(1)}
+                onChange={(val) => onChangeParams({ ...simParams, seating_offset_mm: val })}
+              />
+              <Slider
+                label="Osteotomy resection height"
+                value={simParams.osteotomy_height_mm}
+                min={-6}
+                max={6}
+                step={0.5}
+                unit="mm"
+                ticks={[-6, 0, 6]}
+                formatValue={(v) => v.toFixed(1)}
+                onChange={(val) => onChangeParams({ ...simParams, osteotomy_height_mm: val })}
+              />
+            </div>
 
+            {/* Warnings & Save CTA */}
+            {simulation && (
+              <div className="mt-4 space-y-3 border-t border-line pt-4">
                 {simulation.clearance_warnings.length > 0 && (
-                  <div className="space-y-1 rounded border border-amber-500/35 bg-amber-950/25 p-2.5 text-[11px] text-amber-200">
+                  <div className="space-y-1.5 rounded-lg border border-warning/30 bg-warning-soft p-3 text-xs text-ink">
                     {simulation.clearance_warnings.map((w, i) => (
-                      <div key={i} className="flex items-start gap-1.5">
+                      <div key={i} className="flex items-start gap-2">
                         {simulation.status === "CORTICAL_BREACH_RISK" ? (
-                          <AlertOctagon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-400" />
+                          <AlertOctagon className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
                         ) : (
-                          <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+                          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
                         )}
                         <span>{w}</span>
                       </div>
@@ -385,43 +581,44 @@ export const SimulatorView: React.FC<Props> = ({
                 )}
 
                 <button
+                  type="button"
                   onClick={handleSave}
                   disabled={simLoading}
-                  className="flex w-full items-center justify-center gap-2 rounded bg-teal-600 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-500 disabled:opacity-50"
+                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-accent/90 disabled:opacity-50"
                 >
-                  <Save className="h-3.5 w-3.5" />
-                  Verify & Save Pre-Op Plan to Database
+                  <Save className="h-4 w-4" />
+                  Verify & save pre-op plan
                 </button>
                 {saveMessage && (
-                  <div className="flex items-center gap-1.5 text-[11px] text-teal-300">
-                    <CheckCircle2 className="h-3.5 w-3.5" /> {saveMessage}
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-success">
+                    <CheckCircle2 className="h-4 w-4" /> {saveMessage}
                   </div>
                 )}
               </div>
             )}
-          </div>
+          </Card>
 
           {savedSimulations.length > 0 && (
-            <div className="rounded border border-slate-800 bg-[#111827] p-3">
-              <div className="mb-2 text-xs font-semibold text-slate-200">Saved Pre-Op Simulation Plans (SQLite WAL)</div>
-              <div className="max-h-36 space-y-1.5 overflow-y-auto font-mono text-[11px]">
+            <Card padding="sm">
+              <div className="mb-2 text-xs font-semibold text-ink">Saved pre-op simulation plans</div>
+              <div className="max-h-36 space-y-1.5 overflow-y-auto font-mono text-xs">
                 {savedSimulations.map((s) => (
                   <div
                     key={s.id}
-                    className="flex items-center justify-between rounded border border-slate-800 bg-[#0B101B] px-2.5 py-1.5"
+                    className="flex items-center justify-between rounded-lg border border-line bg-subtle/50 px-3 py-1.5"
                   >
-                    <span className="text-slate-200">
-                      Size {String(s.implant_size_id).padStart(2, "0")} · VV {s.varus_valgus_deg}° · Ant {s.anteversion_deg}°
+                    <span className="text-ink">
+                      Size {String(s.implant_size_id).padStart(2, "0")} · VV {s.varus_valgus_deg}° · Ant{" "}
+                      {s.anteversion_deg}°
                     </span>
-                    <span className="text-sky-300">{s.fit_status}</span>
+                    <span className="font-sans text-xs font-medium text-primary">{s.fit_status}</span>
                   </div>
                 ))}
               </div>
-            </div>
+            </Card>
           )}
         </div>
       </div>
     </div>
   );
 };
-

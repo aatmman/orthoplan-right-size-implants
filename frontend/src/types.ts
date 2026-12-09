@@ -76,6 +76,17 @@ export interface SimulationParamsState {
   neck_offset_mode: "standard" | "high";
 }
 
+export interface MeshPartPayload {
+  vertices: number[][];
+  faces: number[][];
+}
+
+export interface StemPartsPayload {
+  stem_body: MeshPartPayload;
+  neck_trunnion: MeshPartPayload;
+  femoral_head: MeshPartPayload;
+}
+
 export interface SimulationResult {
   size_id: number;
   size_label: string;
@@ -90,6 +101,7 @@ export interface SimulationResult {
   osteotomy_normal: [number, number, number];
   stem_vertices: number[][];
   stem_faces: number[][];
+  stem_parts?: StemPartsPayload;
   clearance_warnings: string[];
   label: string;
 }

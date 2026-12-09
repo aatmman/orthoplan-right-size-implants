@@ -2,10 +2,47 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --bg-app: #f6f8fb;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f1f5f9;
+  --border-default: #e3e8ef;
+  --border-strong: #cbd5e1;
+
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #94a3b8;
+
+  --color-primary: #2563eb;
+  --color-primary-hover: #1d4ed8;
+  --color-primary-soft: #eff4ff;
+
+  --color-accent: #0d9488;
+  --color-accent-soft: #f0fdfa;
+
+  --color-success: #059669;
+  --color-success-soft: #ecfdf5;
+
+  --color-warning: #d97706;
+  --color-warning-soft: #fffbeb;
+
+  --color-danger: #dc2626;
+  --color-danger-soft: #fef2f2;
+}
+
 @layer base {
+  html {
+    font-family: Inter, system-ui, -apple-system, sans-serif;
+    font-size: 14px;
+    color: var(--text-primary);
+    background-color: var(--bg-app);
+  }
+
   body {
-    background-color: #090d16;
-    color: #e2e8f0;
+    background-color: var(--bg-app);
+    color: var(--text-primary);
+    font-size: 14px;
+    line-height: 1.5;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 }
@@ -14,32 +51,61 @@
   font-variant-numeric: tabular-nums;
 }
 
-input[type="range"].surgical-slider {
+/* Light clinical range slider */
+input[type="range"].clinical-slider {
   -webkit-appearance: none;
   appearance: none;
-  height: 4px;
-  background: #1e293b;
-  border-radius: 2px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--border-default);
   outline: none;
+  cursor: pointer;
 }
 
-input[type="range"].surgical-slider::-webkit-slider-thumb {
+input[type="range"].clinical-slider:focus-visible {
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+}
+
+input[type="range"].clinical-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 2px;
-  background: #38bdf8;
-  border: 1px solid #090d16;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: var(--color-primary);
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
   cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.12s ease;
 }
 
-input[type="range"].surgical-slider::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
-  border-radius: 2px;
-  background: #38bdf8;
-  border: 1px solid #090d16;
-  cursor: pointer;
+input[type="range"].clinical-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.08);
+  background: var(--color-primary-hover);
 }
 
+input[type="range"].clinical-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: var(--color-primary);
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only-page {
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+}

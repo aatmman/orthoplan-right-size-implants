@@ -1,0 +1,56 @@
+import React from "react";
+import { AlertTriangle, CheckCircle2, Info, ShieldAlert } from "lucide-react";
+
+export interface InfoBannerProps {
+  tone?: "info" | "success" | "warning" | "danger";
+  title?: string;
+  children: React.ReactNode;
+  action?: React.ReactNode;
+  className?: string;
+}
+
+const BANNER_STYLES: Record<
+  NonNullable<InfoBannerProps["tone"]>,
+  { wrapper: string; icon: React.ReactNode }
+> = {
+  info: {
+    wrapper: "border-primary/20 bg-primary-soft text-ink",
+    icon: <Info className="h-4 w-4 shrink-0 text-primary" />,
+  },
+  success: {
+    wrapper: "border-success/25 bg-success-soft text-ink",
+    icon: <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />,
+  },
+  warning: {
+    wrapper: "border-warning/25 bg-warning-soft text-ink",
+    icon: <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />,
+  },
+  danger: {
+    wrapper: "border-danger/25 bg-danger-soft text-ink",
+    icon: <ShieldAlert className="h-4 w-4 shrink-0 text-danger" />,
+  },
+};
+
+export const InfoBanner: React.FC<InfoBannerProps> = ({
+  tone = "info",
+  title,
+  children,
+  action,
+  className = "",
+}) => {
+  const s = BANNER_STYLES[tone];
+  return (
+    <div
+      className={`flex flex-col gap-3 rounded-card border px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between ${s.wrapper} ${className}`}
+    >
+      <div className="flex items-start gap-2.5">
+        <div className="mt-0.5">{s.icon}</div>
+        <div className="leading-relaxed text-ink-secondary">
+          {title && <span className="font-semibold text-ink">{title} </span>}
+          {children}
+        </div>
+      </div>
+      {action && <div className="shrink-0">{action}</div>}
+    </div>
+  );
+};

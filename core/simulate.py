@@ -48,6 +48,7 @@ class SimulationResult:
     stem_vertices: list[list[float]]
     stem_faces: list[list[int]]
     clearance_warnings: tuple[str, ...]
+    stem_parts: dict[str, dict[str, Any]] | None = None
     label: str = DEMO_MEASUREMENT_LABEL
 
 
@@ -66,7 +67,7 @@ def _build_local_stem_mesh(
     proximal_width_mm: float,
     distal_width_mm: float,
     offset_mm: float,
-) -> tuple[trimesh.Trimesh, np.ndarray, np.ndarray]:
+) -> tuple[dict[str, trimesh.Trimesh], np.ndarray, np.ndarray]:
     """Build parametric tapered femoral stem + neck + modular head in local coords.
 
     Local frame:
@@ -138,8 +139,12 @@ def _build_local_stem_mesh(
     head_sphere = trimesh.creation.icosphere(subdivisions=2, radius=head_diameter_mm / 2.0)
     head_sphere.apply_translation(local_head_center)
 
-    combined = trimesh.util.concatenate([stem_body, neck_cyl, head_sphere])
-    return combined, np.array(body_samples, dtype=np.float64), local_head_center
+    parts = {
+        "stem_body": stem_body,
+        "neck_trunnion": neck_cyl,
+        "femoral_head": head_sphere,
+    }
+    return parts, np.array(body_samples, dtype=np.float64), local_head_center
 
 
 def simulate_implant_fit(
@@ -167,7 +172,7 @@ def simulate_implant_fit(
     if params.neck_offset_mode == "high":
         base_offset += 4.0
 
-    local_stem, body_samples, local_head = _build_local_stem_mesh(
+    local_parts, body_samples, local_head = _build_local_stem_mesh(
         head_diameter_mm=float(catalog_row["head_diameter_mm"]),
         neck_shaft_angle_deg=float(catalog_row["neck_shaft_angle_deg"]),
         canal_width_mm=float(catalog_row["canal_width_mm"]),
@@ -190,7 +195,11 @@ def simulate_implant_fit(
     world_basis[:3, 3] = neck_junc
 
     full_transform = world_basis @ trans_seat @ rot_vv @ rot_ante
-    local_stem.apply_transform(full_transform)
+    for part_mesh in local_parts.values():
+        part_mesh.apply_transform(full_transform)
+    local_stem = trimesh.util.concatenate(
+        [local_parts["stem_body"], local_parts["neck_trunnion"], local_parts["femoral_head"]]
+    )
 
     # Transform body sample points and head center into patient coordinates
     body_h = np.column_stack([body_samples, np.ones(len(body_samples))])
@@ -260,6 +269,14 @@ def simulate_implant_fit(
     ost_origin = neck_junc + (4.0 + params.osteotomy_height_mm) * z_axis + 6.0 * x_axis
     ost_normal = _normalize(0.707 * z_axis + 0.707 * x_axis)
 
+    serialized_parts = {
+        name: {
+            "vertices": np.round(part_mesh.vertices, 3).tolist(),
+            "faces": part_mesh.faces.astype(int).tolist(),
+        }
+        for name, part_mesh in local_parts.items()
+    }
+
     return SimulationResult(
         size_id=int(catalog_row["size_id"]),
         size_label=str(catalog_row["size_label"]),
@@ -274,5 +291,6 @@ def simulate_implant_fit(
         osteotomy_normal=tuple(round(float(v), 4) for v in ost_normal),
         stem_vertices=np.round(local_stem.vertices, 3).tolist(),
         stem_faces=local_stem.faces.astype(int).tolist(),
+        stem_parts=serialized_parts,
         clearance_warnings=tuple(warnings),
     )

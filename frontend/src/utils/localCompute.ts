@@ -463,21 +463,32 @@ export function simulateImplantFitLocal(
   const headGeom = new THREE.SphereGeometry(catalogRow.head_diameter_mm / 2, 16, 12);
   headGeom.translate(localHeadCenter.x, localHeadCenter.y, localHeadCenter.z);
 
-  const appendGeom = (g: THREE.BufferGeometry) => {
+  const appendGeom = (g: THREE.BufferGeometry): { verts: THREE.Vector3[]; faces: number[][] } => {
+    const partVerts: THREE.Vector3[] = [];
+    const partFaces: number[][] = [];
     const baseIdx = stemVerts.length;
     const pos = g.getAttribute("position");
     const idx = g.getIndex();
     for (let i = 0; i < pos.count; i++) {
-      stemVerts.push(new THREE.Vector3(pos.getX(i), pos.getY(i), pos.getZ(i)));
+      const v = new THREE.Vector3(pos.getX(i), pos.getY(i), pos.getZ(i));
+      stemVerts.push(v.clone());
+      partVerts.push(v);
     }
     if (idx) {
       for (let i = 0; i + 2 < idx.count; i += 3) {
-        stemFaces.push([baseIdx + idx.getX(i), baseIdx + idx.getX(i + 1), baseIdx + idx.getX(i + 2)]);
+        const a = idx.getX(i);
+        const b = idx.getX(i + 1);
+        const c = idx.getX(i + 2);
+        stemFaces.push([baseIdx + a, baseIdx + b, baseIdx + c]);
+        partFaces.push([a, b, c]);
       }
     }
+    return { verts: partVerts, faces: partFaces };
   };
-  appendGeom(neckGeom);
-  appendGeom(headGeom);
+  const bodyVertsOnly = stemVerts.map((v) => v.clone());
+  const bodyFacesOnly = stemFaces.map((f) => [...f]);
+  const neckPart = appendGeom(neckGeom);
+  const headPart = appendGeom(headGeom);
 
   const worldBasis = new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis);
   worldBasis.setPosition(neckJunc);
@@ -488,6 +499,9 @@ export function simulateImplantFitLocal(
 
   const fullTransform = worldBasis.clone().multiply(transSeat).multiply(rotVV).multiply(rotAnte);
   stemVerts.forEach((v) => v.applyMatrix4(fullTransform));
+  bodyVertsOnly.forEach((v) => v.applyMatrix4(fullTransform));
+  neckPart.verts.forEach((v) => v.applyMatrix4(fullTransform));
+  headPart.verts.forEach((v) => v.applyMatrix4(fullTransform));
   const worldBody = bodySamples.map((v) => v.clone().applyMatrix4(fullTransform));
   const simHead = localHeadCenter.clone().applyMatrix4(fullTransform);
 
@@ -569,6 +583,20 @@ export function simulateImplantFitLocal(
     osteotomy_normal: [Number(ostNormal.x.toFixed(4)), Number(ostNormal.y.toFixed(4)), Number(ostNormal.z.toFixed(4))],
     stem_vertices: stemVerts.map((v) => [Number(v.x.toFixed(3)), Number(v.y.toFixed(3)), Number(v.z.toFixed(3))]),
     stem_faces: stemFaces,
+    stem_parts: {
+      stem_body: {
+        vertices: bodyVertsOnly.map((v) => [Number(v.x.toFixed(3)), Number(v.y.toFixed(3)), Number(v.z.toFixed(3))]),
+        faces: bodyFacesOnly,
+      },
+      neck_trunnion: {
+        vertices: neckPart.verts.map((v) => [Number(v.x.toFixed(3)), Number(v.y.toFixed(3)), Number(v.z.toFixed(3))]),
+        faces: neckPart.faces,
+      },
+      femoral_head: {
+        vertices: headPart.verts.map((v) => [Number(v.x.toFixed(3)), Number(v.y.toFixed(3)), Number(v.z.toFixed(3))]),
+        faces: headPart.faces,
+      },
+    },
     clearance_warnings: warnings,
     label: "approximate, demo-grade",
   };
