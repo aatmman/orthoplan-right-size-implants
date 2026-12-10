@@ -1,0 +1,151 @@
+<mxfile host="app.diagrams.net" modified="2026-12-10T06:52:00.000Z" agent="OrthoPlan Architecture Generator" version="24.7.17" type="device">
+  <diagram id="orthoplan-c4-l2" name="C4 Level 2 — Container Diagram">
+    <mxGraphModel dx="1950" dy="1150" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2000" pageHeight="1050" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Title Block -->
+        <mxCell id="title-box" value="&lt;b style=&quot;font-size:17px&quot;&gt;OrthoPlan — Right-Size Implant Kits | C4 Level 2 Container &amp;amp; Deployment Architecture&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#475569&quot;&gt;Dual-Mode 3-Tier Service-Oriented Architecture (React/Three.js + Node.js Express + Python FastAPI/Trimesh + Static Pages Fallback)&lt;/span&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#CBD5E1;align=left;verticalAlign=middle;spacingLeft=16;fontFamily=IBM Plex Sans;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="1180" height="65" as="geometry" />
+        </mxCell>
+
+        <!-- Legend Box -->
+        <mxCell id="legend-box" value="&lt;b&gt;Legend&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#2563EB&quot;&gt;■&lt;/font&gt; Client Layer &amp;nbsp;&amp;nbsp; &lt;font color=&quot;#0D9488&quot;&gt;■&lt;/font&gt; API Gateway (:4000) &amp;nbsp;&amp;nbsp; &lt;font color=&quot;#059669&quot;&gt;■&lt;/font&gt; Core Services (:8001) &amp;nbsp;&amp;nbsp; &lt;font color=&quot;#D97706&quot;&gt;■&lt;/font&gt; Data &amp;amp; Storage &amp;nbsp;&amp;nbsp; &lt;font color=&quot;#64748B&quot;&gt;┄&lt;/font&gt; External AI APIs" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#CBD5E1;align=left;verticalAlign=middle;spacingLeft=14;fontSize:12;fontFamily=IBM Plex Sans;" vertex="1" parent="1">
+          <mxGeometry x="1240" y="20" width="660" height="65" as="geometry" />
+        </mxCell>
+
+        <!-- Boundary 1: Client Layer (x=40..400) -->
+        <mxCell id="lane-client" value="Client Layer (Browser SPA)" style="swimlane;startSize=34;rounded=1;fillColor=#F8FAFC;strokeColor=#2563EB;strokeWidth=2;fontStyle=1;fontSize=13;fontColor=#1E3A8A;fontFamily=IBM Plex Sans;" vertex="1" parent="1">
+          <mxGeometry x="40" y="150" width="360" height="750" as="geometry" />
+        </mxCell>
+        <mxCell id="c-ui" value="&lt;b&gt;OrthoPlan Web App&lt;/b&gt;&lt;br&gt;&lt;i&gt;React 18, TypeScript, Tailwind 3, Framer Motion&lt;/i&gt;&lt;br&gt;4-step clinical workflow, Sizing, Kits &amp;amp; Report" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF4FF;strokeColor=#2563EB;strokeWidth=1.5;fontSize=12;fontColor=#0F172A;" vertex="1" parent="lane-client">
+          <mxGeometry x="85" y="65" width="245" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="c-3d" value="&lt;b&gt;SurgicalViewport3D (Lazy Chunk)&lt;/b&gt;&lt;br&gt;&lt;i&gt;@react-three/fiber, drei, Three.js&lt;/i&gt;&lt;br&gt;Exploded view, clearance heatmap &amp;amp; cut plane" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF4FF;strokeColor=#2563EB;strokeWidth=1.5;fontSize=12;fontColor=#0F172A;" vertex="1" parent="lane-client">
+          <mxGeometry x="85" y="295" width="245" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="c-local" value="&lt;b&gt;Static Compute Fallback&lt;/b&gt;&lt;br&gt;&lt;i&gt;apiClient.ts + localCompute.ts&lt;/i&gt;&lt;br&gt;In-browser STL/CSV math &amp;amp; localStorage offline" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF4FF;strokeColor=#2563EB;strokeWidth=1.5;fontSize=12;fontColor=#0F172A;" vertex="1" parent="lane-client">
+          <mxGeometry x="85" y="525" width="245" height="115" as="geometry" />
+        </mxCell>
+
+        <!-- Boundary 2: Edge / API Gateway (x=560..900) -->
+        <mxCell id="lane-gateway" value="Edge / API Gateway (Node.js :4000)" style="swimlane;startSize=34;rounded=1;fillColor=#F8FAFC;strokeColor=#0D9488;strokeWidth=2;fontStyle=1;fontSize=13;fontColor=#115E59;fontFamily=IBM Plex Sans;" vertex="1" parent="1">
+          <mxGeometry x="560" y="150" width="340" height="750" as="geometry" />
+        </mxCell>
+        <mxCell id="g-express" value="&lt;b&gt;Express API Gateway&lt;/b&gt;&lt;br&gt;&lt;i&gt;Node.js, Express 4.21, Multer (25MB), QRCode&lt;/i&gt;&lt;br&gt;Proxies geometry RPC, serves X-rays &amp;amp; dist" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F0FDFA;strokeColor=#0D9488;strokeWidth=1.5;fontSize=12;fontColor=#0F172A;" vertex="1" parent="lane-gateway">
+          <mxGeometry x="40" y="100" width="260" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="g-copilot" value="&lt;b&gt;OrthoCopilot Router&lt;/b&gt;&lt;br&gt;&lt;i&gt;backend/src/aiCopilot.js&lt;/i&gt;&lt;br&gt;3-model LLM cascade + deterministic rules fallback" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F0FDFA;strokeColor=#0D9488;strokeWidth=1.5;fontSize=12;fontColor=#0F172A;" vertex="1" parent="lane-gateway">
+          <mxGeometry x="40" y="485" width="260" height="125" as="geometry" />
+        </mxCell>
+
+        <!-- Boundary 3: Core Application Services (x=1060..1400) -->
+        <mxCell id="lane-core" value="Core Application Services (Python :8001)" style="swimlane;startSize=34;rounded=1;fillColor=#F8FAFC;strokeColor=#059669;strokeWidth=2;fontStyle=1;fontSize=13;fontColor=#065F46;fontFamily=IBM Plex Sans;" vertex="1" parent="1">
+          <mxGeometry x="1060" y="150" width="340" height="440" as="geometry" />
+        </mxCell>
+        <mxCell id="p-fastapi" value="&lt;b&gt;Geometry &amp;amp; Simulation API&lt;/b&gt;&lt;br&gt;&lt;i&gt;FastAPI 0.115, Uvicorn, Pydantic&lt;/i&gt;&lt;br&gt;Routes: /cases, /upload-stl, /simulate, /kits/optimize" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;strokeWidth=1.5;fontSize=12;fontColor=#0F172A;" vertex="1" parent="lane-core">
+          <mxGeometry x="40" y="65" width="260" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="p-engine" value="&lt;b&gt;Biomechanics &amp;amp; Kit Engine&lt;/b&gt;&lt;br&gt;&lt;i&gt;core/*.py (Trimesh, SciPy cKDTree, Pandas)&lt;/i&gt;&lt;br&gt;Sphere/shaft fit, split stem parts, 95% kit set-cover" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;strokeWidth=1.5;fontSize=12;fontColor=#0F172A;" vertex="1" parent="lane-core">
+          <mxGeometry x="40" y="265" width="260" height="125" as="geometry" />
+        </mxCell>
+
+        <!-- Boundary 4: Data & Storage Layer (x=1560..1900) -->
+        <mxCell id="lane-data" value="Data &amp; Storage Layer (Local Disk)" style="swimlane;startSize=34;rounded=1;fillColor=#F8FAFC;strokeColor=#D97706;strokeWidth=2;fontStyle=1;fontSize=13;fontColor=#92400E;fontFamily=IBM Plex Sans;" vertex="1" parent="1">
+          <mxGeometry x="1560" y="150" width="340" height="440" as="geometry" />
+        </mxCell>
+        <mxCell id="d-sqlite" value="&lt;b&gt;Tracking &amp;amp; Plan Ledger&lt;/b&gt;&lt;br&gt;&lt;i&gt;SQLite WAL (node:sqlite) / schema.postgres.sql&lt;/i&gt;&lt;br&gt;Tables: preop_simulations, implant_events" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFBEB;strokeColor=#D97706;strokeWidth=1.5;fontSize=12;fontColor=#0F172A;" vertex="1" parent="lane-data">
+          <mxGeometry x="40" y="65" width="260" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="d-files" value="&lt;b&gt;Precomputed &amp;amp; Catalog Store&lt;/b&gt;&lt;br&gt;&lt;i&gt;data/*.csv &amp;amp; data/precomputed/*.stl, *.json, *.png&lt;/i&gt;&lt;br&gt;30-size catalog, hospital usage, X-ray previews" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFBEB;strokeColor=#D97706;strokeWidth=1.5;fontSize=12;fontColor=#0F172A;" vertex="1" parent="lane-data">
+          <mxGeometry x="40" y="265" width="260" height="125" as="geometry" />
+        </mxCell>
+
+        <!-- Boundary 5: External AI Services (x=1060..1900, y=640..900) -->
+        <mxCell id="lane-ext" value="External AI Services (Optional via .env)" style="swimlane;startSize=34;rounded=1;fillColor=#F8FAFC;strokeColor=#64748B;strokeWidth=2;dashed=1;fontStyle=1;fontSize=13;fontColor=#334155;fontFamily=IBM Plex Sans;" vertex="1" parent="1">
+          <mxGeometry x="1060" y="640" width="840" height="260" as="geometry" />
+        </mxCell>
+        <mxCell id="e-hf" value="&lt;b&gt;Hugging Face Router&lt;/b&gt;&lt;br&gt;&lt;i&gt;google/medgemma-4b-it, BioMistral-7B&lt;/i&gt;&lt;br&gt;Medical clinical reasoning (HF_TOKEN)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.5;dashed=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="lane-ext">
+          <mxGeometry x="35" y="75" width="235" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="e-groq" value="&lt;b&gt;Groq Cloud LPU&lt;/b&gt;&lt;br&gt;&lt;i&gt;Llama 3.3 70B / Qwen3.8-27B&lt;/i&gt;&lt;br&gt;Fast telemetry Q&amp;amp;A (GROQ_API_KEY)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.5;dashed=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="lane-ext">
+          <mxGeometry x="302" y="75" width="235" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="e-gemini" value="&lt;b&gt;Google Gemini API&lt;/b&gt;&lt;br&gt;&lt;i&gt;gemini-2.5-flash&lt;/i&gt;&lt;br&gt;Multimodal fallback (GEMINI_API_KEY)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.5;dashed=1;fontSize=12;fontColor=#0F172A;" vertex="1" parent="lane-ext">
+          <mxGeometry x="570" y="75" width="235" height="125" as="geometry" />
+        </mxCell>
+
+        <!-- Clean Orthogonal Edges (zero box overlaps, white label backgrounds) -->
+        <mxCell id="edge-ui-3d" value="Renders meshes [In-Memory / Props]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#2563EB;strokeWidth=1.5;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="c-ui" target="c-3d">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="edge-ui-local" value="Offline fallback [In-Memory / JS]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#2563EB;strokeWidth=1.5;dashed=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="c-ui" target="c-local">
+          <mxGeometry x="-0.15" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="70" y="272" />
+              <mxPoint x="70" y="732" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <mxCell id="edge-ui-gw" value="REST API &amp;amp; Uploads [HTTP / JSON]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#0D9488;strokeWidth=1.5;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.35;" edge="1" parent="1" source="c-ui" target="g-express">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="edge-gw-py" value="Geometry RPC [HTTP / JSON &amp;amp; Multipart]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#059669;strokeWidth=1.5;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="g-express" target="p-fastapi">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="edge-gw-db" value="Reads/Writes SQLite [In-Process / SQL]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#D97706;strokeWidth=1.5;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;entryX=0.5;entryY=0;" edge="1" parent="1" source="g-express" target="d-sqlite">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="730" y="118" />
+              <mxPoint x="1730" y="118" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <mxCell id="edge-gw-cop" value="Copilot prompt + snapshot [In-Process / JS]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#0D9488;strokeWidth=1.5;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="g-express" target="g-copilot">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="edge-py-eng" value="Invokes math [In-Process / Python]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#059669;strokeWidth=1.5;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="p-fastapi" target="p-engine">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="edge-eng-files" value="Loads CSV &amp;amp; STL/JSON [File I/O]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#D97706;strokeWidth=1.5;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="p-engine" target="d-files">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="edge-cop-hf" value="POST /v1/chat/completions [HTTPS / JSON]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#64748B;strokeWidth=1.5;dashed=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.25;entryX=0;entryY=0.5;" edge="1" parent="1" source="g-copilot" target="e-hf">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="980" y="666" />
+              <mxPoint x="980" y="777" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <mxCell id="edge-cop-groq" value="POST /openai/v1/chat/completions [HTTPS / JSON]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#64748B;strokeWidth=1.5;dashed=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=1;" edge="1" parent="1" source="g-copilot" target="e-groq">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="730" y="940" />
+              <mxPoint x="1480" y="940" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <mxCell id="edge-cop-gemini" value="POST /v1beta/.../generateContent [HTTPS / JSON]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#64748B;strokeWidth=1.5;dashed=1;fontSize=11;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;exitX=0.35;exitY=1;entryX=0.5;entryY=1;" edge="1" parent="1" source="g-copilot" target="e-gemini">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="691" y="985" />
+              <mxPoint x="1747" y="985" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
