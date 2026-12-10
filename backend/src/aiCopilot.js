@@ -20,7 +20,7 @@ export const MODEL_CATALOG = [
   },
   {
     id: "groq_llama",
-    label: "Meta Llama 3.3 70B (Open-Weights · Groq Fast API)",
+    label: "Groq Open-Weights (Qwen3.8-27B / GPT-OSS-120B · Groq Fast API)",
     provider: "Groq Cloud LPU",
     envVar: "GROQ_API_KEY",
     role: "Real-time simulation & kit optimization guidance",
@@ -126,45 +126,68 @@ function buildDeterministicFallback(userMessage, contextSnapshot, requestedModel
   return lines.join("\n");
 }
 
+export function isApiKeyConfigured(envVar) {
+  const val = String(process.env[envVar] || "").trim();
+  if (!val) return false;
+  if (val.includes("_your_") || val.endsWith("_here")) return false;
+  return true;
+}
+
 async function callGroqLlama(systemPrompt, history, userMessage) {
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) return null;
+  if (!isApiKeyConfigured("GROQ_API_KEY")) return null;
+  const apiKey = process.env.GROQ_API_KEY.trim();
   const messages = [
     { role: "system", content: systemPrompt },
     ...history.slice(-6).map((m) => ({ role: m.role, content: m.content })),
     { role: "user", content: userMessage },
   ];
-  const resp = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: "llama-3.3-70b-versatile",
-      messages,
-      temperature: 0.2,
-      max_tokens: 550,
-    }),
-  });
-  if (!resp.ok) throw new Error(`Groq HTTP ${resp.status}`);
-  const data = await resp.json();
-  return {
-    reply: data.choices?.[0]?.message?.content || "",
-    modelUsed: "meta-llama/llama-3.3-70b-versatile (Groq)",
-    providerMode: "live_api",
-  };
+  const groqModels = [
+    "qwen/qwen3.8-27b",
+    "openai/gpt-oss-120b",
+    "llama-3.3-70b-versatile",
+    "openai/gpt-oss-20b",
+  ];
+  let lastErr = "No Groq model available";
+  for (const model of groqModels) {
+    const resp = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model,
+        messages,
+        temperature: 0.2,
+        max_tokens: 1200,
+      }),
+    });
+    if (!resp.ok) {
+      lastErr = `Groq (${model}) HTTP ${resp.status}`;
+      continue;
+    }
+    const data = await resp.json();
+    const reply = String(data.choices?.[0]?.message?.content || "").trim();
+    if (reply) {
+      return {
+        reply,
+        modelUsed: `${model} (Groq)`,
+        providerMode: "live_api",
+      };
+    }
+  }
+  throw new Error(lastErr);
 }
 
 async function callHuggingFaceMedical(systemPrompt, history, userMessage, modelId = "google/medgemma-4b-it") {
+  if (!isApiKeyConfigured("HF_TOKEN")) return null;
   const token = process.env.HF_TOKEN;
-  if (!token) return null;
   const messages = [
     { role: "system", content: systemPrompt },
     ...history.slice(-4).map((m) => ({ role: m.role, content: m.content })),
     { role: "user", content: userMessage },
   ];
-  const resp = await fetch(`https://router.huggingface.co/hf-inference/models/${modelId}/v1/chat/completions`, {
+  const resp = await fetch("https://router.huggingface.co/v1/chat/completions", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
@@ -187,8 +210,8 @@ async function callHuggingFaceMedical(systemPrompt, history, userMessage, modelI
 }
 
 async function callGemini(systemPrompt, history, userMessage) {
+  if (!isApiKeyConfigured("GEMINI_API_KEY")) return null;
   const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return null;
   const contents = [
     ...history.slice(-6).map((m) => ({
       role: m.role === "assistant" ? "model" : "user",

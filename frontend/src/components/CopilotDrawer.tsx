@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Bot, Send, Sparkles, X } from "lucide-react";
 import { runCopilotApi, type RuntimeMode } from "../apiClient";
 import type { AIModelInfo } from "../types";
@@ -78,6 +78,7 @@ export const CopilotDrawer: React.FC<Props> = ({ open, onClose, models, contextS
   const [selectedModel, setSelectedModel] = useState<string>("medgemma");
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
   const [messages, setMessages] = useState<ChatMsg[]>([
     {
       role: "assistant",
@@ -86,6 +87,12 @@ export const CopilotDrawer: React.FC<Props> = ({ open, onClose, models, contextS
       meta: "Context-aware · System snapshot attached",
     },
   ]);
+
+  useEffect(() => {
+    if (open) {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages, loading, open]);
 
   if (!open) return null;
 
@@ -149,61 +156,64 @@ export const CopilotDrawer: React.FC<Props> = ({ open, onClose, models, contextS
         </button>
       </div>
 
-      <div className="border-b border-line bg-subtle/50 px-4 py-3">
-        <label className="mb-1.5 block text-sm font-medium text-ink-secondary">Inference model</label>
-        <select
-          value={selectedModel}
-          onChange={(e) => setSelectedModel(e.target.value)}
-          className="w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink focus:border-primary focus:outline-none"
-        >
-          {models.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.label} {m.configured ? "● Ready" : "○ Local rules fallback"}
-            </option>
+      <div className="flex-1 overflow-y-auto bg-app/50">
+        <div className="border-b border-line bg-subtle/50 px-4 py-3">
+          <label className="mb-1.5 block text-sm font-medium text-ink-secondary">Inference model</label>
+          <select
+            value={selectedModel}
+            onChange={(e) => setSelectedModel(e.target.value)}
+            className="w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink focus:border-primary focus:outline-none"
+          >
+            {models.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.label} {m.configured ? "● Ready" : "○ Local rules fallback"}
+              </option>
+            ))}
+          </select>
+          {activeModelMeta && (
+            <div className="mt-2 flex items-center justify-between text-sm text-ink-secondary">
+              <span>{activeModelMeta.role}</span>
+              <span className="font-mono text-ink-muted">{activeModelMeta.envVar}</span>
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-1.5 border-b border-line bg-subtle/30 px-4 py-2.5">
+          {QUICK_PROMPTS.map((qp) => (
+            <button
+              key={qp}
+              type="button"
+              onClick={() => sendMessage(qp)}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-sm text-ink-secondary transition-all hover:border-primary/40 hover:bg-primary-soft hover:text-primary disabled:opacity-50"
+            >
+              <Sparkles className="h-3 w-3 text-primary" />
+              {qp}
+            </button>
           ))}
-        </select>
-        {activeModelMeta && (
-          <div className="mt-2 flex items-center justify-between text-sm text-ink-secondary">
-            <span>{activeModelMeta.role}</span>
-            <span className="font-mono text-ink-muted">{activeModelMeta.envVar}</span>
-          </div>
-        )}
-      </div>
+        </div>
 
-      <div className="flex flex-wrap gap-1.5 border-b border-line px-4 py-2.5 bg-subtle/30">
-        {QUICK_PROMPTS.map((qp) => (
-          <button
-            key={qp}
-            type="button"
-            onClick={() => sendMessage(qp)}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-sm text-ink-secondary transition-all hover:border-primary/40 hover:bg-primary-soft hover:text-primary disabled:opacity-50"
-          >
-            <Sparkles className="h-3 w-3 text-primary" />
-            {qp}
-          </button>
-        ))}
-      </div>
-
-      <div className="flex-1 space-y-3 overflow-y-auto bg-app/50 px-4 py-4 text-base leading-relaxed">
-        {messages.map((msg, idx) => (
-          <div
-            key={idx}
-            className={`rounded-card border p-3.5 shadow-sm ${
-              msg.role === "user"
-                ? "ml-6 border-primary/20 bg-primary-soft text-ink"
-                : "mr-2 border-line bg-surface text-ink"
-            }`}
-          >
-            <FormattedCopilotText content={msg.content} />
-            {msg.meta && <div className="mt-2 text-sm text-ink-muted">{msg.meta}</div>}
-          </div>
-        ))}
-        {loading && (
-          <div className="rounded-card border border-primary/20 bg-primary-soft p-4 text-sm font-semibold text-primary animate-pulse">
-            Evaluating live surgical telemetry...
-          </div>
-        )}
+        <div className="space-y-3 px-4 py-4 text-base leading-relaxed">
+          {messages.map((msg, idx) => (
+            <div
+              key={idx}
+              className={`rounded-card border p-3.5 shadow-sm ${
+                msg.role === "user"
+                  ? "ml-6 border-primary/20 bg-primary-soft text-ink"
+                  : "mr-2 border-line bg-surface text-ink"
+              }`}
+            >
+              <FormattedCopilotText content={msg.content} />
+              {msg.meta && <div className="mt-2 text-sm text-ink-muted">{msg.meta}</div>}
+            </div>
+          ))}
+          {loading && (
+            <div className="rounded-card border border-primary/20 bg-primary-soft p-4 text-sm font-semibold text-primary animate-pulse">
+              Evaluating live surgical telemetry...
+            </div>
+          )}
+          <div ref={messagesEndRef} />
+        </div>
       </div>
 
       <form

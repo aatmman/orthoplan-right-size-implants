@@ -24,7 +24,7 @@ import {
   listTrackingEvents,
   saveSimulationPlan,
 } from "./db.js";
-import { MODEL_CATALOG, runSurgicalCopilot } from "./aiCopilot.js";
+import { isApiKeyConfigured, MODEL_CATALOG, runSurgicalCopilot } from "./aiCopilot.js";
 
 const PORT = Number(process.env.PORT || 4000);
 const GEOMETRY_URL = process.env.GEOMETRY_URL || "http://127.0.0.1:8001";
@@ -71,7 +71,7 @@ app.get("/api/health", async (_req, res) => {
     database: getDbHealth(),
     ai_models: MODEL_CATALOG.map((m) => ({
       ...m,
-      configured: Boolean(process.env[m.envVar]),
+      configured: isApiKeyConfigured(m.envVar),
     })),
   });
 });
@@ -197,7 +197,7 @@ app.get("/api/ai/models", (_req, res) => {
   res.json({
     models: MODEL_CATALOG.map((m) => ({
       ...m,
-      configured: Boolean(process.env[m.envVar]),
+      configured: isApiKeyConfigured(m.envVar),
     })),
   });
 });

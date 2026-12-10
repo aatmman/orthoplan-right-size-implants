@@ -624,23 +624,24 @@ def _estimate_shaft_axis(
         return float(np.percentile(np.linalg.norm(perp, axis=1), 90))
 
     proximal_is_high = _spread(high) > _spread(low)
+    if not proximal_is_high:
+        axis = -axis
+        proj = -proj
+        proj2, edges2, radii2 = _radius_profile(vertices, origin, axis, n_bins)
+        s_min, s_max = float(proj.min()), float(proj.max())
+
     runs = _bulky_runs(radii2, thr)
     if not runs:
-        prox_mask = proj2 >= s_min + 0.65 * (s_max - s_min) if proximal_is_high else proj2 <= s_max - 0.65 * (s_max - s_min)
+        prox_mask = proj2 >= s_min + 0.65 * (s_max - s_min)
         return origin, axis, prox_mask
 
-    if proximal_is_high:
-        run = max(runs, key=lambda rr: rr[-1])
-        s_cut = edges2[run[0]]
-        prox_mask = proj2 >= s_cut
-    else:
-        run = min(runs, key=lambda rr: rr[0])
-        s_cut = edges2[run[-1] + 1]
-        prox_mask = proj2 <= s_cut
+    run = max(runs, key=lambda rr: rr[-1])
+    s_cut = edges2[run[0]]
+    prox_mask = proj2 >= s_cut
 
     # Fallback if the mask is tiny.
     if int(np.sum(prox_mask)) < 60:
-        prox_mask = proj2 >= s_min + 0.65 * (s_max - s_min) if proximal_is_high else proj2 <= s_max - 0.65 * (s_max - s_min)
+        prox_mask = proj2 >= s_min + 0.65 * (s_max - s_min)
 
     return origin, axis, prox_mask
 
@@ -812,7 +813,7 @@ def _ransac_plane(points: np.ndarray, iterations: int = 800, tol: float = 0.6, s
         if norm < 1e-9:
             continue
         nvec = nvec / norm
-        dist = np.abs((points - p0) @ nvec)
+        dist = np.abs(_dot_rows(points - p0, nvec))
         inl = dist <= tol
         count = int(inl.sum())
         if best is None or count > best[0]:
@@ -825,7 +826,7 @@ def _ransac_plane(points: np.ndarray, iterations: int = 800, tol: float = 0.6, s
     centre = P.mean(axis=0)
     _, _, vt = np.linalg.svd(P - centre, full_matrices=False)
     nvec = vt[2] / np.linalg.norm(vt[2])
-    dist = np.abs((points - centre) @ nvec)
+    dist = np.abs(_dot_rows(points - centre, nvec))
     inl = dist <= tol
     return centre, nvec, inl
 
@@ -914,11 +915,16 @@ class FemurHipMeasurer(BaseAnatomyMeasurer):
                 cos_angle2 = float(np.clip(np.dot(-shaft_dir, n2), -1.0, 1.0))
                 nsa_deg = float(np.degrees(np.arccos(cos_angle2)))
 
-                # Neck junction on the shaft axis at the plane intersection.
-                # Plane: (x - centre) · nvec = 0. Shaft: shaft_origin + t * shaft_dir.
-                t = float(np.dot(centre - shaft_origin, nvec) / np.dot(shaft_dir, nvec))
-                if np.isfinite(t) and s_min <= t <= s_max:
-                    neck_junction = shaft_origin + t * shaft_dir
+                # Neck junction: project back along the constrained neck centerline to the shaft axis
+                s_head = float(np.dot(head_center - shaft_origin, shaft_dir))
+                r_head = float(np.linalg.norm(head_perp))
+                alpha_rad = np.radians(np.clip(180.0 - nsa_deg, 15.0, 80.0))
+                t = s_head - (r_head / float(np.tan(alpha_rad)))
+                t_lo = s_min + 0.35 * s_span
+                t_hi = min(s_max, s_head - 0.15 * head_radius)
+                if np.isfinite(t):
+                    t_clamped = float(np.clip(t, min(t_lo, t_hi), max(t_lo, t_hi)))
+                    neck_junction = shaft_origin + t_clamped * shaft_dir
 
         # --- Canal width: cross-sectional analysis across the 15% - 45% shaft region ---
         slice_fracs = np.linspace(0.15, 0.45, 5)

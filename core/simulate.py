@@ -125,7 +125,7 @@ def _build_local_stem_mesh(
     # Neck trunnion + modular femoral head
     alpha = np.radians(180.0 - neck_shaft_angle_deg)
     neck_dir = np.array([np.sin(alpha), 0.0, np.cos(alpha)], dtype=np.float64)
-    neck_len = max(24.0, (offset_mm * 0.90) / max(float(np.sin(alpha)), 0.35))
+    neck_len = max(24.0, offset_mm / max(float(np.sin(alpha)), 0.35))
     neck_start = np.array([0.0, 0.0, 0.0], dtype=np.float64)
     local_head_center = neck_start + neck_len * neck_dir
 
@@ -166,6 +166,9 @@ def simulate_implant_fit(
     y_axis = _normalize(np.cross(z_axis, x_axis))
 
     stem_length = float(catalog_row.get("stem_length_mm", 125.0))
+    # Keep distal stem seated cleanly within cropped proximal femur specimens
+    avail_distal_mm = max(48.0, float(np.dot(neck_junc - shaft_start, z_axis)) - 3.0)
+    render_stem_length = min(stem_length, avail_distal_mm)
     prox_width = float(catalog_row.get("proximal_width_mm", float(catalog_row["canal_width_mm"]) * 1.18))
     dist_width = float(catalog_row.get("distal_width_mm", float(catalog_row["canal_width_mm"]) * 0.68))
     base_offset = float(catalog_row.get("offset_mm", 40.0))
@@ -176,14 +179,15 @@ def simulate_implant_fit(
         head_diameter_mm=float(catalog_row["head_diameter_mm"]),
         neck_shaft_angle_deg=float(catalog_row["neck_shaft_angle_deg"]),
         canal_width_mm=float(catalog_row["canal_width_mm"]),
-        stem_length_mm=stem_length,
+        stem_length_mm=render_stem_length,
         proximal_width_mm=prox_width,
         distal_width_mm=dist_width,
         offset_mm=base_offset,
     )
 
-    # Local surgical adjustments: anteversion (around Z), varus/valgus (around Y), seating (along Z)
-    rot_ante = trimesh.transformations.rotation_matrix(np.radians(params.anteversion_deg), [0.0, 0.0, 1.0])
+    # Local surgical adjustments: x_axis already encodes natural ~12 deg femoral anteversion
+    ante_delta_deg = float(params.anteversion_deg) - 12.0
+    rot_ante = trimesh.transformations.rotation_matrix(np.radians(ante_delta_deg), [0.0, 0.0, 1.0])
     rot_vv = trimesh.transformations.rotation_matrix(np.radians(params.varus_valgus_deg), [0.0, 1.0, 0.0])
     trans_seat = trimesh.transformations.translation_matrix([0.0, 0.0, params.seating_offset_mm])
 
@@ -265,8 +269,8 @@ def simulate_implant_fit(
     if abs(femoral_offset_delta_mm) > 6.0:
         warnings.append(f"Femoral offset shift {femoral_offset_delta_mm:+.1f} mm may alter abductor tension.")
 
-    # Osteotomy plane at neck base (angled ~45 deg to shaft axis)
-    ost_origin = neck_junc + (4.0 + params.osteotomy_height_mm) * z_axis + 6.0 * x_axis
+    # Osteotomy plane at neck base (angled ~45 deg across femoral neck)
+    ost_origin = neck_junc + (6.0 + params.osteotomy_height_mm) * z_axis + 10.0 * x_axis
     ost_normal = _normalize(0.707 * z_axis + 0.707 * x_axis)
 
     serialized_parts = {

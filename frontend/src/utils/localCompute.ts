@@ -280,6 +280,16 @@ export function measureFemurLocal(mesh: MeshPayload): FemurMeasurements {
   const distalShaft = shaftDir.clone().negate();
   const nsaDeg = THREE.MathUtils.radToDeg(Math.acos(THREE.MathUtils.clamp(distalShaft.dot(neckVec), -1, 1)));
 
+  // Recompute neckJunction cleanly via trigonometric shaft projection so stem & head stay aligned
+  const rHeadPerp = sphere.center.clone().sub(c15).addScaledVector(shaftDir, -sHead).length();
+  const alphaTrig = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(180 - nsaDeg, 15, 80));
+  const tTrig = THREE.MathUtils.clamp(
+    sHead - rHeadPerp / Math.tan(alphaTrig),
+    s2Min + 0.35 * s2Span,
+    sHead - 0.15 * sphere.radius
+  );
+  neckJunction = c15.clone().addScaledVector(shaftDir, tTrig);
+
   // Canal width from 5 diaphyseal slabs
   const diams: number[] = [];
   for (const frac of [0.15, 0.22, 0.3, 0.37, 0.45]) {
@@ -410,7 +420,8 @@ export function simulateImplantFitLocal(
   const xAxis = neckRaw.clone().addScaledVector(zAxis, -neckRaw.dot(zAxis)).normalize();
   const yAxis = new THREE.Vector3().crossVectors(zAxis, xAxis).normalize();
 
-  const stemLen = catalogRow.stem_length_mm;
+  const availDistal = Math.max(48, neckJunc.clone().sub(shaftStart).dot(zAxis) - 3);
+  const stemLen = Math.min(catalogRow.stem_length_mm, availDistal);
   const proxW = catalogRow.proximal_width_mm;
   const distW = catalogRow.distal_width_mm;
   const baseOffset = catalogRow.offset_mm + (params.neck_offset_mode === "high" ? 4.0 : 0.0);
@@ -447,7 +458,7 @@ export function simulateImplantFitLocal(
 
   const alpha = THREE.MathUtils.degToRad(180 - catalogRow.neck_shaft_angle_deg);
   const neckDir = new THREE.Vector3(Math.sin(alpha), 0, Math.cos(alpha));
-  const neckLen = Math.max(24, (baseOffset * 0.9) / Math.max(Math.sin(alpha), 0.35));
+  const neckLen = Math.max(24, baseOffset / Math.max(Math.sin(alpha), 0.35));
   const localHeadCenter = neckDir.clone().multiplyScalar(neckLen);
 
   // Neck cylinder + head sphere merged into stemVerts/stemFaces
@@ -493,7 +504,7 @@ export function simulateImplantFitLocal(
   const worldBasis = new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis);
   worldBasis.setPosition(neckJunc);
 
-  const rotAnte = new THREE.Matrix4().makeRotationZ(THREE.MathUtils.degToRad(params.anteversion_deg));
+  const rotAnte = new THREE.Matrix4().makeRotationZ(THREE.MathUtils.degToRad(params.anteversion_deg - 12));
   const rotVV = new THREE.Matrix4().makeRotationY(THREE.MathUtils.degToRad(params.varus_valgus_deg));
   const transSeat = new THREE.Matrix4().makeTranslation(0, 0, params.seating_offset_mm);
 
@@ -566,7 +577,7 @@ export function simulateImplantFitLocal(
     warnings.push(`Femoral offset shift ${offsetDelta >= 0 ? "+" : ""}${offsetDelta.toFixed(1)} mm may alter abductor tension.`);
   }
 
-  const ostOrigin = neckJunc.clone().addScaledVector(zAxis, 4 + params.osteotomy_height_mm).addScaledVector(xAxis, 6);
+  const ostOrigin = neckJunc.clone().addScaledVector(zAxis, 6 + params.osteotomy_height_mm).addScaledVector(xAxis, 10);
   const ostNormal = zAxis.clone().multiplyScalar(0.707).addScaledVector(xAxis, 0.707).normalize();
 
   return {

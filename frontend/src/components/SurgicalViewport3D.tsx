@@ -318,7 +318,7 @@ const SceneContent: React.FC<Props> = ({
   const osteotomyQuat = useMemo(() => {
     if (!simulation) return new THREE.Quaternion();
     const normal = new THREE.Vector3(...simulation.osteotomy_normal).normalize();
-    return new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
+    return new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
   }, [simulation]);
 
   const headPos = shiftPt(measurements.head_center);
@@ -639,7 +639,7 @@ const SceneContent: React.FC<Props> = ({
             }}
             onPointerOut={() => onHoverPart(null)}
           >
-            <cylinderGeometry args={[34, 34, 0.8, 36]} />
+            <cylinderGeometry args={[21, 21, 0.8, 36]} />
             <meshBasicMaterial
               color={activeHighlight === "osteotomy" ? "#2563EB" : "#0D9488"}
               transparent
