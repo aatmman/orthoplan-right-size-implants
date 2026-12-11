@@ -54,7 +54,7 @@ function PlanningPage({ params }: { params: URLSearchParams }) {
                 case_id: caseMeta.case_id,
                 basis: (
                   <>
-                    Planned size <b className="font-mono">{prediction.predicted_size_id}</b> ({prediction.predicted_label}) from case{" "}
+                    Planned size <b className="font-mono">{prediction.predicted_label}</b> from case{" "}
                     <span className="font-mono">{caseMeta.case_id}</span> — head Ø {measurements.head_diameter_mm.toFixed(1)} mm, canal{" "}
                     {measurements.canal_width_mm.toFixed(1)} mm. Confidence: {prediction.confidence_band}. Measurements are approximate, demo-grade.
                   </>

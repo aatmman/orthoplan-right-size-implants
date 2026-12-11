@@ -3,6 +3,7 @@ import { Search, ShieldAlert } from "lucide-react";
 import { useApi, useSession } from "../session";
 import { navigate } from "../router";
 import { cx, DemoNote, ErrorNote, Field, fmtDate, fmtDateTime, fmtINR, Loading, Modal, PageHeader, Panel, Pill, Stat, StatusBadge, Table, Td } from "../ui";
+import { SIZE_COUNT, sizeNo } from "../../utils/sizes";
 
 // ---------------------------------------------------------------- inventory
 interface Unit {
@@ -29,7 +30,7 @@ export function InventoryPage() {
   const units = data.units;
   const isMfr = user!.role === "manufacturer_ops";
   const attention = (u: Unit) => u.status === "in_stock" && (u.at_reprocess_limit || u.days_to_expiry <= 90 || u.idle_days >= 45);
-  const bySize = Array.from({ length: 30 }, (_, i) => {
+  const bySize = Array.from({ length: SIZE_COUNT }, (_, i) => {
     const s = units.filter((u) => u.size_id === i + 1);
     return {
       size: i + 1,
@@ -81,7 +82,7 @@ export function InventoryPage() {
           <Table head={["Size", "In stock", "In kits", "Quarantined", "Needs attention", ""]}>
             {bySize.map((r) => (
               <tr key={r.size}>
-                <Td mono>{r.size}</Td>
+                <Td mono>{sizeNo(r.size)}</Td>
                 <Td>
                   <span className={cx("tabular-nums", r.stock <= 1 && "font-semibold text-danger")}>{r.stock}</span>
                   {r.stock <= 1 && <span className="ml-2 text-xs text-danger">low</span>}
@@ -102,7 +103,7 @@ export function InventoryPage() {
             {list.slice(0, 400).map((u) => (
               <tr key={u.id}>
                 <Td mono>{u.serial}</Td>
-                <Td mono>{u.size_id}</Td>
+                <Td mono>{sizeNo(u.size_id)}</Td>
                 <Td mono>{u.lot}</Td>
                 <Td>
                   <StatusBadge status={u.status} />
@@ -329,7 +330,7 @@ export function ImplantsPage() {
               <Td mono>{r.serial}</Td>
               <Td mono>{r.lot}</Td>
               <Td mono>
-                {r.predicted_size} → {r.size_id}{" "}
+                {sizeNo(r.predicted_size)} → {sizeNo(r.size_id)}{" "}
                 {r.predicted_size === r.size_id ? <Pill tone="good">exact</Pill> : Math.abs(r.predicted_size - r.size_id) === 1 ? <Pill>±1</Pill> : <Pill tone="warn">miss</Pill>}
               </Td>
             </tr>
@@ -435,7 +436,7 @@ export function TracePage() {
               {trace.units.map((u) => (
                 <tr key={u.id}>
                   <Td mono>{u.serial}</Td>
-                  <Td mono>{u.size_id}</Td>
+                  <Td mono>{sizeNo(u.size_id)}</Td>
                   <Td>
                     <StatusBadge status={u.status} />
                   </Td>

@@ -86,7 +86,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" | "forgot" }) {
           </div>
           <h2 className="font-display text-[36px] font-semibold leading-[1.12] tracking-[-0.02em] text-ink">
             Ship the 3 sizes the patient needs,{" "}
-            <span className="text-[#1E40AF]">not the 30 the tray holds.</span>
+            <span className="text-[#1E40AF]">not the whole tray.</span>
           </h2>
           <p className="mt-4 text-[15px] leading-relaxed text-ink-secondary">
             Surgeons plan from biplanar X-rays, distributors pack right-size kits, hospitals check in and record usage, and manufacturers see

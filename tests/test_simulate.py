@@ -8,7 +8,7 @@ from core.sizing import load_catalog, predict_implant_size
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 PRECOMPUTED_STL = PROJECT_ROOT / "data" / "precomputed" / "sample_xray_biplanar_femur.stl"
-CATALOG_PATH = PROJECT_ROOT / "data" / "implant_catalog.csv"
+CATALOG_PATH = PROJECT_ROOT / "data" / "legacy" / "implant_catalog_synthetic30.csv"
 
 
 def test_optimal_predicted_stem_simulation():

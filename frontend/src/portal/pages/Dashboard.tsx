@@ -88,7 +88,7 @@ export function DashboardPage() {
             <Stat icon={ClipboardCheck} label={role === "surgeon" ? "Kits needing your input" : "Waiting on you"} value={mine.length} tone={mine.length ? "warn" : "default"} onClick={() => navigate("/app/kits")} />
             <Stat icon={AlertTriangle} label="Surgeries in 48 h, kit not on site" value={atRisk.length} tone={atRisk.length ? "bad" : "good"} />
             <Stat icon={Clock} label="On-time arrivals" value={fmtPct(a.on_time_pct)} hint={`${a.late_kits} of ${a.kits_received} arrived < ${a.late_threshold_hours} h before surgery`} />
-            <Stat icon={PackageCheck} label="Re-sterilisations avoided" value={a.resterilisations_avoided.toLocaleString("en-IN")} hint="vs shipping full 30-size trays" tone="good" />
+            <Stat icon={PackageCheck} label="Re-sterilisations avoided" value={a.resterilisations_avoided.toLocaleString("en-IN")} hint="vs shipping full 9-size SIGNATURE trays" tone="good" />
           </>
         )}
       </div>

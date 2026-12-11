@@ -3,6 +3,7 @@ import { nsaInfo } from "../utils/nsa";
 import { Activity, Printer, CheckCircle2, ShieldCheck, Download, AlertTriangle } from "lucide-react";
 import { Badge, Card, InfoBanner, Stat } from "../components/ui";
 import type { CaseMeta, FemurMeasurements, SimulationParamsState, SimulationResult, SizePrediction } from "../types";
+import { sizeNo } from "../utils/sizes";
 
 interface Props {
   meta: CaseMeta;
@@ -82,7 +83,7 @@ export const PreOpReportView: React.FC<Props> = ({
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
               <span className="text-ink-secondary">±1 Surgical bracket:</span>
               <span className="font-mono font-medium text-ink">
-                {prediction.margin_sizes.map((s) => `S${String(s).padStart(2, "0")}`).join(" · ")}
+                {prediction.margin_sizes.map((s) => `S${sizeNo(s)}`).join(" · ")}
               </span>
             </div>
             <div className="mt-2 flex items-center gap-2 text-xs">
@@ -241,7 +242,8 @@ export const PreOpReportView: React.FC<Props> = ({
           tone="warning"
           title="Clinical disclaimer:"
         >
-          Decision-support prototype, not for clinical use. Synthetic catalogs, hospital histories, and sample
+          Decision-support prototype, not for clinical use. Stem sizes, lengths and offsets are from Orthovasive's
+          SIGNATURE brochure; stem widths and prices are estimates. Hospital histories are synthetic, and sample
           reconstructions are for research and educational demonstration only.
         </InfoBanner>
 

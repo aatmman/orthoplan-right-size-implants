@@ -7,8 +7,8 @@ from core.sizing import load_catalog
 from core.tracking import init_db, log_event, rerun_kit_with_events
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-CATALOG_PATH = PROJECT_ROOT / "data" / "implant_catalog.csv"
-USAGE_PATH = PROJECT_ROOT / "data" / "hospital_usage.csv"
+CATALOG_PATH = PROJECT_ROOT / "data" / "legacy" / "implant_catalog_synthetic30.csv"
+USAGE_PATH = PROJECT_ROOT / "data" / "legacy" / "hospital_usage_synthetic30.csv"
 
 
 def test_three_synthetic_hospitals_achieve_95_coverage_and_savings():

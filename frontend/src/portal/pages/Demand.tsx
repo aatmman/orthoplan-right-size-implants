@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Activity, Building2, Download, Factory, Info, MapPinned, Target, TrendingUp } from "lucide-react";
 import { useApi, useSession } from "../session";
 import { cx, DemoNote, ErrorNote, Loading, PageHeader, Panel, Pill, Stat, Table, Td } from "../ui";
+import { SIZE_COUNT, sizeName, sizeNo } from "../../utils/sizes";
 
 interface HeatRow {
   key: string;
@@ -151,9 +152,9 @@ export function DemandPage() {
                     {r.sub && <div className="text-xs text-ink-muted">{r.sub}</div>}
                   </Td>
                   <Td className="tabular-nums">{r.total}</Td>
-                  <Td mono>{r.mean_size}</Td>
+                  <Td mono>{(r.mean_size - 1).toFixed(1)}</Td>
                   <Td mono>
-                    {r.core_sizes[0]}–{r.core_sizes[r.core_sizes.length - 1]}
+                    {sizeNo(r.core_sizes[0])}–{sizeNo(r.core_sizes[r.core_sizes.length - 1])}
                   </Td>
                 </tr>
               ))}
@@ -196,27 +197,28 @@ function Segmented({ value, onChange, options }: { value: string; onChange: (v: 
 
 function Heatmap({ rows, norm }: { rows: HeatRow[]; norm: "share" | "count" }) {
   const [hover, setHover] = useState<{ r: number; s: number; x: number; y: number } | null>(null);
-  const colTotals = Array.from({ length: 30 }, (_, s) => rows.reduce((a, r) => a + r.counts[s], 0));
+  const colTotals = Array.from({ length: SIZE_COUNT }, (_, s) => rows.reduce((a, r) => a + r.counts[s], 0));
   const maxCol = Math.max(1, ...colTotals);
   const values = rows.map((r) => r.counts.map((c) => (norm === "share" ? c / Math.max(1, r.total) : c)));
   const vmax = Math.max(1e-9, ...values.flat());
-  const grid = "grid grid-cols-[minmax(150px,200px)_repeat(30,minmax(18px,1fr))_64px] gap-[2px]";
+  const grid = "grid gap-[2px]";
+  const gridStyle = { gridTemplateColumns: `minmax(150px,200px) repeat(${SIZE_COUNT},minmax(40px,1fr)) 64px` };
 
   return (
     <div className="relative overflow-x-auto" onMouseLeave={() => setHover(null)}>
-      <div className="min-w-[860px]">
+      <div className="min-w-[640px]">
         {/* column totals */}
-        <div className={cx(grid, "mb-1 items-end")}>
+        <div className={cx(grid, "mb-1 items-end")} style={gridStyle}>
           <div className="pr-3 text-right text-[11px] text-ink-muted">All areas</div>
           {colTotals.map((c, s) => (
-            <div key={s} className="flex h-10 items-end justify-center" title={`Size ${s + 1}: ${c} implants`}>
+            <div key={s} className="flex h-10 items-end justify-center" title={`${sizeName(s + 1)}: ${c} implants`}>
               <div className="w-full rounded-t-[3px] bg-[#C9D5F5]" style={{ height: `${(c / maxCol) * 100}%`, minHeight: c ? 2 : 0 }} />
             </div>
           ))}
           <div />
         </div>
         {rows.map((r, ri) => (
-          <div key={r.key} className={cx(grid, "items-center")}>
+          <div key={r.key} className={cx(grid, "items-center")} style={gridStyle}>
             <div className="truncate pr-3 text-right">
               <span className="text-[13px] font-medium text-ink">{r.label}</span>
               {r.sub && <span className="ml-1.5 text-[11px] text-ink-muted">{r.sub.split(",")[0]}</span>}
@@ -242,11 +244,11 @@ function Heatmap({ rows, norm }: { rows: HeatRow[]; norm: "share" | "count" }) {
             <div className="pl-2 text-right text-[12px] font-medium tabular-nums text-ink-secondary">{r.total}</div>
           </div>
         ))}
-        <div className={cx(grid, "mt-1.5")}>
+        <div className={cx(grid, "mt-1.5")} style={gridStyle}>
           <div className="pr-3 text-right text-[11px] text-ink-muted">Size</div>
-          {Array.from({ length: 30 }, (_, s) => (
+          {Array.from({ length: SIZE_COUNT }, (_, s) => (
             <div key={s} className="text-center text-[10.5px] tabular-nums text-ink-muted">
-              {s + 1}
+              {sizeNo(s + 1)}
             </div>
           ))}
           <div className="pl-2 text-right text-[11px] text-ink-muted">Total</div>
@@ -267,7 +269,7 @@ function Heatmap({ rows, norm }: { rows: HeatRow[]; norm: "share" | "count" }) {
           style={{ left: hover.x, top: hover.y - 6 }}
         >
           <div className="font-semibold">
-            {rows[hover.r].label} · size {hover.s + 1}
+            {rows[hover.r].label} · size {sizeNo(hover.s + 1)}
           </div>
           <div className="mt-0.5 text-slate-300">
             {rows[hover.r].counts[hover.s]} implants · {Math.round((rows[hover.r].counts[hover.s] / Math.max(1, rows[hover.r].total)) * 100)}% of row
@@ -306,7 +308,7 @@ function ForecastPanel({ data }: { data: Demand }) {
           <option value="all">All sizes</option>
           {data.sizes.map((s) => (
             <option key={s} value={s}>
-              Size {s}
+              {sizeName(s)}
             </option>
           ))}
         </select>
@@ -398,7 +400,7 @@ function PlanPanel({ data, isMfr }: { data: Demand; isMfr: boolean }) {
 
   const exportCsv = () => {
     const head = ["size", "forecast_3m", "usable", "in_kits", "retiring", "target_stock", "weeks_of_cover", ...data.forecast.months.map((m) => `${isMfr ? "build" : "order"}_${m}`), "order_by"];
-    const lines = data.plan.map((p) => [p.size, p.forecast_total, p.usable, p.in_kits, p.retiring, p.target_stock, p.weeks_of_cover ?? "", ...p.schedule, p.order_by].join(","));
+    const lines = data.plan.map((p) => [sizeNo(p.size), p.forecast_total, p.usable, p.in_kits, p.retiring, p.target_stock, p.weeks_of_cover ?? "", ...p.schedule, p.order_by].join(","));
     const blob = new Blob([[head.join(","), ...lines].join("\n")], { type: "text/csv" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -430,7 +432,7 @@ function PlanPanel({ data, isMfr }: { data: Demand; isMfr: boolean }) {
           return (
             <tr key={p.size}>
               <Td mono className="font-semibold">
-                {p.size}
+                {sizeNo(p.size)}
               </Td>
               <Td>
                 <div className="flex items-center gap-2">

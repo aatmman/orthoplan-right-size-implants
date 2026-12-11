@@ -50,6 +50,7 @@ import type {
   SizePrediction,
   TrackingEventRecord,
 } from "./types";
+import { sizeName } from "./utils/sizes";
 
 export type TabId = "landing" | "case" | "simulator" | "sizing" | "kits" | "report";
 export type WorkstationTab = Exclude<TabId, "landing">;
@@ -417,7 +418,7 @@ export function App({ mode = "landing", tab, onTabChange, onEnterPortal, renderK
     refreshKitAndEvents(selectedHospital, includeLiveEvents);
     pushToast({
       title: "Pre-op plan saved",
-      description: `Size ${String(simParams.size_id).padStart(2, "0")} recorded for ${activeMeta.case_id}.`,
+      description: `${sizeName(simParams.size_id)} recorded for ${activeMeta.case_id}.`,
       tone: "success",
     });
   };
@@ -433,7 +434,7 @@ export function App({ mode = "landing", tab, onTabChange, onEnterPortal, renderK
     await refreshKitAndEvents(selectedHospital, includeLiveEvents);
     pushToast({
       title: "Implant event logged",
-      description: `Size ${String(payload.implant_size).padStart(2, "0")} marked as ${payload.event_type}.`,
+      description: `${sizeName(payload.implant_size)} marked as ${payload.event_type}.`,
       tone: "info",
     });
   };

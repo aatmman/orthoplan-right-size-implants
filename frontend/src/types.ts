@@ -56,6 +56,8 @@ export interface CatalogItem {
   distal_width_mm: number;
   offset_mm: number;
   unit_cost_usd: number;
+  /** True when femoral heads are separate parts that fit every stem (real catalogs). */
+  head_modular?: boolean;
   is_synthetic: boolean;
   synthetic_note: string;
 }

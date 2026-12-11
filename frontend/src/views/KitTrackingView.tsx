@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Database, Download, QrCode, RefreshCw, TrendingDown, PackageCheck, ShieldCheck, Target } from "lucide-react";
 import { Badge, Card, Stat } from "../components/ui";
 import type { KitRecommendation, SizePrediction, TrackingEventRecord } from "../types";
+import { sizeNo } from "../utils/sizes";
 
 interface Props {
   caseId: string;
@@ -105,7 +106,7 @@ export const KitTrackingView: React.FC<Props> = ({
             <Badge tone="warning">Synthetic hospital history</Badge>
           </div>
           <p className="mt-1.5 text-sm leading-relaxed text-ink-secondary">
-            Smallest size set covering ≥95% historical demand + ±1 safety margin vs. standard 30-size shipment.
+            Smallest size set covering ≥95% historical demand + ±1 safety margin vs. shipping the full 9-size tray.
           </p>
         </div>
         <div className="flex items-center gap-3 sm:ml-auto">
@@ -133,7 +134,7 @@ export const KitTrackingView: React.FC<Props> = ({
               value={`-${kitRec.size_reduction_pct}%`}
               tone="accent"
               helper={`${kitRec.sizes_shipped_after} vs ${kitRec.sizes_shipped_before} sizes / case`}
-              tooltip="Percentage reduction in tray size count compared to shipping a full 30-size catalog."
+              tooltip="Percentage reduction in tray size count compared to shipping the full 9-size tray."
             />
             <Stat
               label="Transport trips saved"
@@ -167,7 +168,7 @@ export const KitTrackingView: React.FC<Props> = ({
                   </div>
                   <div>
                     <h3 className="text-base font-semibold text-ink">Coverage & operational reduction chart</h3>
-                    <p className="text-sm text-ink-secondary">Standard 30-size tray vs. right-sized hospital kit</p>
+                    <p className="text-sm text-ink-secondary">Full 9-size tray vs. right-sized hospital kit</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-3 text-sm">
@@ -219,7 +220,7 @@ export const KitTrackingView: React.FC<Props> = ({
                           : "border-line bg-subtle text-ink-secondary"
                       }`}
                     >
-                      S{String(s).padStart(2, "0")}
+                      S{sizeNo(s)}
                     </span>
                   ))}
                 </div>
@@ -399,7 +400,7 @@ export const KitTrackingView: React.FC<Props> = ({
                   <tr key={ev.id} className="text-ink-secondary hover:bg-subtle/40 transition-colors">
                     <td className="px-3 py-2 font-mono">{ev.timestamp}</td>
                     <td className="px-3 py-2 font-mono text-ink">{ev.case_id}</td>
-                    <td className="px-3 py-2 font-mono text-ink">Size {String(ev.implant_size).padStart(2, "0")}</td>
+                    <td className="px-3 py-2 font-mono text-ink">Size {sizeNo(ev.implant_size)}</td>
                     <td className="px-3 py-2">
                       <Badge
                         tone={

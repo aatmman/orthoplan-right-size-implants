@@ -35,6 +35,7 @@ import type {
   SimulationResult,
   SizePrediction,
 } from "../types";
+import { sizeName, sizeNo } from "../utils/sizes";
 
 interface Props {
   caseId: string;
@@ -166,7 +167,7 @@ export const SimulatorView: React.FC<Props> = ({
   const handleSave = async () => {
     // Only an optimal canal fit with leg length and offset inside their windows counts as approved.
     await onSaveSimulation(Boolean(simulation && simulation.status === "OPTIMAL_FIT" && alignmentIssues.length === 0));
-    setSaveMessage(`Plan saved for ${caseId} (Size ${String(simParams.size_id).padStart(2, "0")})`);
+    setSaveMessage(`Plan saved for ${caseId} (${sizeName(simParams.size_id)})`);
     setTimeout(() => setSaveMessage(null), 3500);
   };
 
@@ -285,7 +286,7 @@ export const SimulatorView: React.FC<Props> = ({
   const seg = (active: boolean) =>
     `h-7 rounded-md px-2.5 text-[12px] font-medium transition-colors ${active ? "bg-white text-[#1E40AF] shadow-sm ring-1 ring-[#E3E8F4]" : "text-ink-secondary hover:text-ink"}`;
 
-  const sizeLabel = (sid: number) => String(sid).padStart(2, "0");
+  const sizeLabel = (sid: number) => sizeNo(sid);
 
   return (
     <div

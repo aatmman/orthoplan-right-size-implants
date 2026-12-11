@@ -3,6 +3,7 @@ import { Clock, Gauge, Leaf, Target } from "lucide-react";
 import { useApi, useSession } from "../session";
 import { Bars, DemoNote, ErrorNote, Field, fmtPct, Loading, PageHeader, Panel, Stat } from "../ui";
 import type { Analytics } from "./Dashboard";
+import { SIZE_IDS, sizeNo } from "../../utils/sizes";
 
 export function AnalyticsPage() {
   const { user } = useSession();
@@ -34,7 +35,7 @@ export function AnalyticsPage() {
           </div>
         </Panel>
         <Panel title="Sizes implanted">
-          <Bars data={Array.from({ length: 30 }, (_, i) => ({ label: i % 2 === 0 ? String(i + 1) : "", value: a.demand_by_size.find((d) => d.size === i + 1)?.used || 0 }))} />
+          <Bars data={SIZE_IDS.map((id) => ({ label: sizeNo(id), value: a.demand_by_size.find((d) => d.size === id)?.used || 0 }))} />
           <p className="mt-3 text-xs text-ink-secondary">Demand is concentrated in a few mid sizes — the basis for stocking each hospital's kits and the distributor's buffer.</p>
         </Panel>
       </div>

@@ -11,6 +11,7 @@ import type {
   SizePrediction,
   TrackingEventRecord,
 } from "../types";
+import { sizeName } from "./sizes";
 
 export function parseCsv(text: string): Record<string, string>[] {
   const lines = text
@@ -41,6 +42,7 @@ export function parseCatalogCsv(text: string): CatalogItem[] {
     distal_width_mm: Number(r.distal_width_mm || Number(r.canal_width_mm) * 0.66),
     offset_mm: Number(r.offset_mm || 40),
     unit_cost_usd: Number(r.unit_cost_usd || 500),
+    head_modular: r.head_modular === "True",
     is_synthetic: r.is_synthetic !== "False",
     synthetic_note: r.synthetic_note || "SYNTHETIC CATALOG - DEMO ONLY",
   }));
@@ -359,7 +361,9 @@ export function predictImplantSizeLocal(
   margin = 1
 ): SizePrediction {
   const tol = [2.0, 4.0, 1.2];
-  const w = [0.4667, 0, 0.5333]; // NSA weight 0 until its measurement is validated (mirrors core/sizing.py)
+  // NSA weight 0 until its measurement is validated. Modular-head catalogs (SIGNATURE) match on canal only.
+  // Mirrors core/sizing.py.
+  const w = catalog.length && catalog.every((c) => c.head_modular) ? [0, 0, 1] : [0.4667, 0, 0.5333];
   const p = [measurements.head_diameter_mm, measurements.neck_shaft_angle_deg, measurements.canal_width_mm];
 
   const scored = catalog
@@ -403,7 +407,7 @@ export function predictImplantSizeLocal(
     fit_score_pct: fitScore,
     residual_distance: Number(best.dist.toFixed(3)),
     catalog_match: best.row,
-    is_synthetic: true,
+    is_synthetic: catalog.every((c) => c.is_synthetic),
   };
 }
 
@@ -780,7 +784,7 @@ export function runStaticCopilotFallback(
     lines.push("");
     lines.push("**3D Pre-Op Simulation Assessment (approximate, demo-grade):**");
     lines.push(
-      `- Active Implant: **Size ${String(sim.size_id).padStart(2, "0")}** | Status: **${sim.status}** | Canal Fill: **${sim.canal_fill_pct}%**`
+      `- Active Implant: **${sizeName(Number(sim.size_id))}** | Status: **${sim.status}** | Canal Fill: **${sim.canal_fill_pct}%**`
     );
     lines.push(
       `- Cortical Margin: Outer wall **${sim.min_outer_wall_mm} mm**, Est. Endosteal clearance **${sim.min_endosteal_clearance_mm} mm**`

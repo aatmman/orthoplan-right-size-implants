@@ -62,7 +62,9 @@ try { db.exec("ALTER TABLE organizations ADD COLUMN region TEXT NOT NULL DEFAULT
 
 export const LATE_HOURS = 48;            // AORN: loaner sets in SPD >= 2 working days before surgery
 export const REPROCESS_LIMIT = 10;       // demo policy threshold for non-sterile implants (configurable)
-export const FULL_TRAY_UNITS = 30;       // conventional set: one of every size
+// Real Orthovasive product codes for SIGNATURE uncemented stem sizes 0-8 (brochure "Product Code" PDF).
+const SIGNATURE_CODES = ["8903209017003", "8903209017010", "8903209017027", "8903209017034", "8903209017041", "8903209017058", "8903209017065", "8903209017072", "8903209017089"];
+export const FULL_TRAY_UNITS = 9;        // full Orthovasive SIGNATURE tray: one of every size (0-8). Internal ids 1-9.
 export const GST_RATE = 0.12;            // demo rate; check current GST schedule before real use
 
 const iso = (d) => new Date(d).toISOString();
@@ -203,7 +205,7 @@ function nextKitId() {
 export function createKit(user, body, at) {
   if (user.role !== "surgeon") throw httpError(403, "Only surgeons can request a kit.");
   const predicted = Number(body.predicted_size);
-  if (!Number.isInteger(predicted) || predicted < 1 || predicted > FULL_TRAY_UNITS) throw httpError(400, "Predicted size must be 1–30.");
+  if (!Number.isInteger(predicted) || predicted < 1 || predicted > FULL_TRAY_UNITS) throw httpError(400, `Predicted size id must be 1–${FULL_TRAY_UNITS}.`);
   const confidence = ["high", "medium", "low"].includes(body.confidence) ? body.confidence : "medium";
   const dist = one("SELECT * FROM organizations WHERE id = ? AND type = 'distributor'", body.distributor_id);
   if (!dist) throw httpError(400, "Choose a distributor.");
@@ -521,7 +523,7 @@ function forecastBySize(monthlyBySize, h) {
   const totals = monthlyBySize.map((r) => r.reduce((a, b) => a + b, 0));
   const { f, sd } = holt(totals, h);
   const recent = monthlyBySize.slice(-6);
-  const counts = Array.from({ length: 30 }, (_, s) => recent.reduce((a, r) => a + r[s], 0));
+  const counts = Array.from({ length: FULL_TRAY_UNITS }, (_, s) => recent.reduce((a, r) => a + r[s], 0));
   const n = counts.reduce((a, b) => a + b, 0);
   // light smoothing toward neighbouring sizes so a size with zero recent use is not forecast at exactly zero
   const share = counts.map((c, s) => (c + 0.25 * ((counts[s - 1] || 0) + (counts[s + 1] || 0)) + 0.05) / (n * 1.5 + 1.5));
@@ -549,7 +551,7 @@ export function demandAnalytics(user, { months = 12 } = {}) {
       if (!window.has(monthKey(r.used_at))) continue;
       const key = g === "region" ? r.region : g === "city" ? `${r.city}|${r.region}` : r.hospital_id;
       const row = (rows[key] = rows[key] || { key, label: g === "hospital" ? r.hospital : g === "city" ? r.city : r.region,
-        sub: g === "hospital" ? `${r.city}, ${r.region}` : g === "city" ? r.region : "", region: r.region, counts: Array(30).fill(0), total: 0, hospitals: new Set() });
+        sub: g === "hospital" ? `${r.city}, ${r.region}` : g === "city" ? r.region : "", region: r.region, counts: Array(FULL_TRAY_UNITS).fill(0), total: 0, hospitals: new Set() });
       row.counts[r.size_id - 1]++;
       row.total++;
       row.hospitals.add(r.hospital_id);
@@ -569,7 +571,7 @@ export function demandAnalytics(user, { months = 12 } = {}) {
   }
 
   // monthly history by size (always the full 12 months, for forecasting)
-  const monthly = allMonths.map(() => Array(30).fill(0));
+  const monthly = allMonths.map(() => Array(FULL_TRAY_UNITS).fill(0));
   for (const r of used) {
     const i = allMonths.indexOf(monthKey(r.used_at));
     if (i >= 0) monthly[i][r.size_id - 1]++;
@@ -585,7 +587,7 @@ export function demandAnalytics(user, { months = 12 } = {}) {
     const aTot = actual[m].reduce((a, b) => a + b, 0);
     absErr += Math.abs(bt.totals[m] - aTot);
     act += aTot;
-    for (let s = 0; s < 30; s++) sizeAbs += Math.abs(bt.bySize[m][s] - actual[m][s]);
+    for (let s = 0; s < FULL_TRAY_UNITS; s++) sizeAbs += Math.abs(bt.bySize[m][s] - actual[m][s]);
   }
   const backtest = {
     months: allMonths.slice(9),
@@ -598,8 +600,8 @@ export function demandAnalytics(user, { months = 12 } = {}) {
   // kit exposure: how often each size travels in a kit (the stock it ties up while out), last 3 months
   const since = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - 3, 1)).toISOString();
   const kitsRecent = all(`SELECT k.sizes_json FROM kit_requests k WHERE k.created_at >= ? AND k.status != 'cancelled' ${scope.replace("k.", "k.")}`, since, ...p);
-  const exposure = Array(30).fill(0);
-  for (const k of kitsRecent) for (const s of JSON.parse(k.sizes_json)) if (s >= 1 && s <= 30) exposure[s - 1]++;
+  const exposure = Array(FULL_TRAY_UNITS).fill(0);
+  for (const k of kitsRecent) for (const s of JSON.parse(k.sizes_json)) if (s >= 1 && s <= FULL_TRAY_UNITS) exposure[s - 1]++;
   const weeks = 13;
 
   // stock position
@@ -614,7 +616,7 @@ export function demandAnalytics(user, { months = 12 } = {}) {
   const stock = Object.fromEntries(stockRows.map((r) => [r.size_id, r]));
 
   const lead = user.role === "manufacturer_ops" ? PLAN.manufacturer_lead_weeks : PLAN.distributor_lead_weeks;
-  const plan = Array.from({ length: 30 }, (_, s) => {
+  const plan = Array.from({ length: FULL_TRAY_UNITS }, (_, s) => {
     const perMonth = fc.bySize.map((m) => m[s]);
     const weekly = perMonth[0] / 4.33;
     // demand variance: Poisson noise on the size plus the total-volume forecast error spread by mix
@@ -643,7 +645,7 @@ export function demandAnalytics(user, { months = 12 } = {}) {
   const hospitals = new Set(used.map((u) => u.hospital_id)).size;
   return {
     scope: user.role === "distributor_ops" ? user.org_id : "all", window_months: months,
-    sizes: Array.from({ length: 30 }, (_, i) => i + 1),
+    sizes: Array.from({ length: FULL_TRAY_UNITS }, (_, i) => i + 1),
     heatmap: grains, hospitals,
     history: { months: allMonths, totals: monthly.map((r) => r.reduce((a, b) => a + b, 0)), by_size: monthly },
     forecast: { months: nextMonths(h), totals: fc.totals.map((x) => Math.round(x * 10) / 10),
@@ -696,9 +698,10 @@ function seed() {
     ["HSP-10", "Coastal Care Hospital", "hospital", "Visakhapatnam", "Andhra Pradesh"],
   ];
   const PROFILE = {
-    "HSP-1": [9, 14.6, 2.6, "DST-1"], "HSP-2": [5, 14.0, 2.4, "DST-1"], "HSP-3": [6, 13.6, 2.8, "DST-2"],
-    "HSP-4": [6, 14.4, 2.5, "DST-1"], "HSP-5": [5, 13.8, 2.6, "DST-1"], "HSP-6": [7, 13.2, 2.5, "DST-1"],
-    "HSP-7": [10, 12.6, 2.4, "DST-2"], "HSP-8": [4, 12.2, 2.3, "DST-2"], "HSP-9": [6, 11.8, 2.4, "DST-2"], "HSP-10": [5, 12.0, 2.5, "DST-2"],
+    // [cases per month, mean size id, spread, distributor]; ids 1-9 = SIGNATURE sizes 0-8 (synthetic mix)
+    "HSP-1": [9, 5.6, 1.0, "DST-1"], "HSP-2": [5, 5.3, 0.9, "DST-1"], "HSP-3": [6, 5.1, 1.1, "DST-2"],
+    "HSP-4": [6, 5.5, 1.0, "DST-1"], "HSP-5": [5, 5.2, 1.0, "DST-1"], "HSP-6": [7, 4.9, 1.0, "DST-1"],
+    "HSP-7": [10, 4.6, 0.9, "DST-2"], "HSP-8": [4, 4.4, 0.9, "DST-2"], "HSP-9": [6, 4.2, 0.9, "DST-2"], "HSP-10": [5, 4.3, 1.0, "DST-2"],
   };
   const created = nowIso();
   const pw = hashPassword(process.env.DEMO_PASSWORD || "Demo@1234");
@@ -728,7 +731,7 @@ function seed() {
       const c = Object.fromEntries(line.split(",").map((v, i) => [head[i], v]));
       const sid = Number(c.size_id);
       run("INSERT INTO products (size_id, size_label, sku, system, unit_price_inr, supply, weight_g) VALUES (?,?,?,?,?,?,?)",
-        sid, c.size_label, `MER-FS-${String(sid).padStart(2, "0")}`, "Meridian Femoral Stem (synthetic)",
+        sid, c.size_label, SIGNATURE_CODES[sid - 1] || `SIG-${sid - 1}`, "Orthovasive SIGNATURE uncemented stem",
         Math.round(Number(c.unit_cost_usd) * 85 / 100) * 100, "non_sterile", Math.round(140 + sid * 6));
     }
     db.exec("COMMIT");
@@ -739,7 +742,7 @@ function seed() {
   const day = 86400000;
   let serial = 100000;
   for (const d of ["DST-1", "DST-2"]) {
-    for (let s = 1; s <= 30; s++) {
+    for (let s = 1; s <= FULL_TRAY_UNITS; s++) {
       for (let j = 0; j < 5; j++) {
         const lot = `L${d.slice(-1)}${String(s).padStart(2, "0")}${j < 3 ? "A" : "B"}`;
         const expiryDays = j < 3 ? 120 + Math.floor(R() * 700) : 40 + Math.floor(R() * 900);
@@ -780,7 +783,7 @@ function seed() {
       for (let i = 0; i < n; i++) {
         const surgery = start.getTime() + Math.floor(R() * 27) * day + 9 * 3600000;
         if (surgery > now - 4 * day) continue;
-        cases.push([hname, surgery, Math.min(30, Math.max(1, Math.round(mu + sd * gauss())))]);
+        cases.push([hname, surgery, Math.min(FULL_TRAY_UNITS, Math.max(1, Math.round(mu + sd * gauss())))]);
       }
     }
   }
@@ -790,7 +793,7 @@ function seed() {
     list.forEach(([hname, surgery, used], i) => {
       const [, surg, ops, dist] = hosp[hname];
       const r = R();
-      const predicted = Math.min(30, Math.max(1, used + (r < 0.55 ? 0 : r < 0.9 ? (R() < 0.5 ? -1 : 1) : (R() < 0.5 ? -2 : 2))));
+      const predicted = Math.min(FULL_TRAY_UNITS, Math.max(1, used + (r < 0.55 ? 0 : r < 0.9 ? (R() < 0.5 ? -1 : 1) : (R() < 0.5 ? -2 : 2))));
       const conf = r < 0.7 ? "high" : r < 0.92 ? "medium" : "low";
       const id = createKit(U(surg), { predicted_size: predicted, confidence: conf, distributor_id: dist, surgery_at: iso(surgery),
         patient_ref: `MRN-${hname.slice(0, 1)}${String(20000 + i * 7)}`, side: R() < 0.5 ? "left" : "right", procedure: R() < 0.8 ? "Primary total hip arthroplasty" : "Hemiarthroplasty" }, iso(surgery - 6 * day));
@@ -840,14 +843,14 @@ function seed() {
     returnKit(U(ops), id, iso(surgery + 20 * H)); if (upTo === "returned") return id;
     reconcileKit(dU, id, [], iso(surgery + 40 * H)); return id;
   };
-  stage("Metro Ortho Center", 14, "high", 100, "requested", { case_id: "clinical_xray_biplanar_femur", side: "left", ageH: 3 });
-  stage("Metro Ortho Center", 16, "medium", 75, "accepted");
-  stage("Metro Ortho Center", 12, "high", 52, "dispatched", { dispatchedAgoH: 4 });
-  stage("Metro Ortho Center", 15, "high", 18, "received", { receivedBeforeH: 21, notes: "Received late — rep delivered evening before" });
-  stage("District General Hospital", 18, "low", 6, "received", { receivedBeforeH: 70, damagedFirst: true });
-  stage("District General Hospital", 13, "high", -20, "used", { used: 13 });
-  stage("Regional Trauma Institute", 17, "medium", -50, "returned", { used: 18 });
-  stage("Regional Trauma Institute", 11, "high", -90, "reconciled", { used: 11 });
-  stage("Regional Trauma Institute", 20, "medium", 130, "requested", { ageH: 1 });
+  stage("Metro Ortho Center", 6, "high", 100, "requested", { case_id: "clinical_xray_biplanar_femur", side: "left", ageH: 3 });
+  stage("Metro Ortho Center", 6, "medium", 75, "accepted");
+  stage("Metro Ortho Center", 4, "high", 52, "dispatched", { dispatchedAgoH: 4 });
+  stage("Metro Ortho Center", 5, "high", 18, "received", { receivedBeforeH: 21, notes: "Received late — rep delivered evening before" });
+  stage("District General Hospital", 6, "low", 6, "received", { receivedBeforeH: 70, damagedFirst: true });
+  stage("District General Hospital", 5, "high", -20, "used", { used: 5 });
+  stage("Regional Trauma Institute", 6, "medium", -50, "returned", { used: 6 });
+  stage("Regional Trauma Institute", 4, "high", -90, "reconciled", { used: 4 });
+  stage("Regional Trauma Institute", 7, "medium", 130, "requested", { ageH: 1 });
   return true;
 }

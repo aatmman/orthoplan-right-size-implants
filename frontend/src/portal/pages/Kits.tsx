@@ -20,6 +20,7 @@ import {
   Table,
   Td,
 } from "../ui";
+import { SIZE_COUNT, SIZE_IDS, sizeName, sizeNo } from "../../utils/sizes";
 
 export interface Kit {
   id: string;
@@ -343,17 +344,17 @@ export function KitDrawer({ id, onClose, onChanged }: { id: string | null; onClo
             <div>
               <dt className="text-xs text-ink-secondary">Predicted size</dt>
               <dd className="mt-0.5 font-mono text-ink">
-                {k.predicted_size} <span className="font-sans text-xs text-ink-muted">({k.confidence} confidence)</span>
+                {sizeNo(k.predicted_size)} <span className="font-sans text-xs text-ink-muted">({k.confidence} confidence)</span>
               </dd>
             </div>
             <div>
               <dt className="text-xs text-ink-secondary">Kit sizes</dt>
-              <dd className="mt-0.5 font-mono text-ink">{k.sizes.join(", ")}</dd>
+              <dd className="mt-0.5 font-mono text-ink">{k.sizes.map(sizeNo).join(", ")}</dd>
             </div>
             <div>
               <dt className="text-xs text-ink-secondary">vs full tray</dt>
               <dd className="mt-0.5 text-ink">
-                {k.sizes.length} of 30 sizes <span className="text-xs text-success">(−{30 - k.sizes.length})</span>
+                {k.sizes.length} of {SIZE_COUNT} sizes <span className="text-xs text-success">(−{SIZE_COUNT - k.sizes.length})</span>
               </dd>
             </div>
             {k.received_hours_before !== null && (
@@ -416,7 +417,7 @@ export function KitDrawer({ id, onClose, onChanged }: { id: string | null; onClo
                   <tbody className="divide-y divide-line">
                     {k.items.map((it) => (
                       <tr key={it.id}>
-                        <td className="px-3 py-2 font-mono">{it.size_id}</td>
+                        <td className="px-3 py-2 font-mono">{sizeNo(it.size_id)}</td>
                         <td className="px-3 py-2">
                           <div className="font-mono text-[13px]">{it.serial}</div>
                           <div className="text-xs text-ink-muted">Lot {it.lot}</div>
@@ -520,7 +521,7 @@ export function KitRequestForm({
     side: "right",
     surgery_at: localIso(tomorrow),
     distributor_id: "",
-    predicted_size: initial?.predicted_size ?? 14,
+    predicted_size: initial?.predicted_size ?? 5,
     confidence: initial?.confidence ?? "medium",
     notes: "",
   });
@@ -586,7 +587,9 @@ export function KitRequestForm({
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Predicted size">
-            <input className="input" type="number" min={1} max={30} value={form.predicted_size} onChange={(e) => set("predicted_size", Number(e.target.value))} readOnly={Boolean(initial)} />
+            <select className="input" value={form.predicted_size} onChange={(e) => set("predicted_size", Number(e.target.value))} disabled={Boolean(initial)}>
+              {SIZE_IDS.map((id) => <option key={id} value={id}>{sizeName(id)}</option>)}
+            </select>
           </Field>
           <Field label="Confidence">
             <select className="input" value={form.confidence} onChange={(e) => set("confidence", e.target.value)}>
@@ -604,8 +607,8 @@ export function KitRequestForm({
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-subtle px-4 py-3 text-sm">
         <div>
           <span className="text-ink-secondary">Kit: </span>
-          <span className="font-mono font-medium text-ink">{sizes?.join(" · ") || "—"}</span>
-          <span className="text-ink-secondary"> — {sizes?.length ?? "?"} units instead of a 30-size tray</span>
+          <span className="font-mono font-medium text-ink">{sizes?.map(sizeNo).join(" · ") || "—"}</span>
+          <span className="text-ink-secondary"> — {sizes?.length ?? "?"} units instead of the full {SIZE_COUNT}-size SIGNATURE tray</span>
         </div>
         {hoursAhead < 48 && (
           <span className="flex items-center gap-1.5 font-medium text-warning">
