@@ -1,0 +1,251 @@
+{
+ "ct": {
+  "s0015_left_inp": {
+   "ref": 48.3,
+   "measure": 48.57
+  },
+  "s0015_right_inp": {
+   "ref": 48.92,
+   "measure": 48.67
+  },
+  "s0016_left_inp": {
+   "ref": 49.74,
+   "measure": 48.31
+  },
+  "s0016_right_inp": {
+   "ref": 49.7,
+   "measure": 49.62
+  },
+  "s0053_left_inp": {
+   "ref": 50.14,
+   "measure": 49.88
+  },
+  "s0053_right_inp": {
+   "ref": 49.19,
+   "measure": 50.4
+  },
+  "s0072_left_inp": {
+   "ref": 46.92,
+   "measure": 47.81
+  },
+  "s0072_right_inp": {
+   "ref": 48.37,
+   "measure": 48.49
+  },
+  "s0074_left_inp": {
+   "ref": 44.99,
+   "measure": 46.68
+  },
+  "s0074_right_inp": {
+   "ref": 45.55,
+   "measure": 45.24
+  },
+  "s0095_left_inp": {
+   "ref": 50.21,
+   "measure": 51.01
+  },
+  "s0095_right_inp": {
+   "ref": 53.85,
+   "measure": 51.98
+  },
+  "s0104_left_inp": {
+   "ref": 41.24,
+   "measure": 42.95
+  },
+  "s0104_right_inp": {
+   "ref": 42.79,
+   "measure": 44.44
+  },
+  "s0109_left_inp": {
+   "ref": 46.27,
+   "measure": 47.31
+  },
+  "s0109_right_inp": {
+   "ref": 46.51,
+   "measure": 46.64
+  },
+  "s0120_left_inp": {
+   "ref": 49.74,
+   "measure": 50.25
+  },
+  "s0120_right_inp": {
+   "ref": 51.14,
+   "measure": 51.31
+  },
+  "s0133_left_inp": {
+   "ref": 51.74,
+   "measure": 51.7
+  },
+  "s0133_right_inp": {
+   "ref": 53.58,
+   "measure": 53.96
+  },
+  "s0141_left_inp": {
+   "ref": 41.8,
+   "measure": 42.95
+  },
+  "s0141_right_inp": {
+   "ref": 42.1,
+   "measure": 42.89
+  },
+  "s0143_left_inp": {
+   "ref": 48.79,
+   "measure": 48.91
+  },
+  "s0143_right_inp": {
+   "ref": 48.54,
+   "measure": 48.91
+  },
+  "s0166_left_inp": {
+   "ref": 46.53,
+   "measure": 45.24
+  },
+  "s0166_right_inp": {
+   "ref": 48.03,
+   "measure": 47.15
+  },
+  "s0171_left_inp": {
+   "ref": 44.66,
+   "measure": 46.17
+  },
+  "s0171_right_inp": {
+   "ref": 44.32,
+   "measure": 46.34
+  },
+  "s0174_left_inp": {
+   "ref": 38.57,
+   "measure": 40.21
+  },
+  "s0174_right_inp": {
+   "ref": 39.3,
+   "measure": 40.75
+  },
+  "s0192_left_inp": {
+   "ref": 43.01,
+   "measure": 42.07
+  },
+  "s0192_right_inp": {
+   "ref": 42.99,
+   "measure": 43.64
+  },
+  "s0210_left_inp": {
+   "ref": 46.81,
+   "measure": 46.48
+  },
+  "s0210_right_inp": {
+   "ref": 48.32,
+   "measure": 45.49
+  },
+  "s0212_left_inp": {
+   "ref": 47.17,
+   "measure": 46.75
+  },
+  "s0212_right_inp": {
+   "ref": 48.8,
+   "measure": 47.18
+  },
+  "s0229_left_inp": {
+   "ref": 39.79,
+   "measure": 35.89
+  },
+  "s0229_right_inp": {
+   "ref": 39.78,
+   "measure": 48.27
+  },
+  "s0339_left_inp": {
+   "ref": 40.4,
+   "measure": 42.09
+  },
+  "s0339_right_inp": {
+   "ref": 41.22,
+   "measure": 41.15
+  },
+  "s0341_left_inp": {
+   "ref": 52.0,
+   "measure": 51.97
+  },
+  "s0341_right_inp": {
+   "ref": 52.61,
+   "measure": 51.97
+  },
+  "s0375_left_inp": {
+   "ref": 44.28,
+   "measure": 44.37
+  },
+  "s0375_right_inp": {
+   "ref": 44.27,
+   "measure": 44.69
+  },
+  "s0502_left_inp": {
+   "ref": 48.19,
+   "measure": 47.39
+  },
+  "s0502_right_inp": {
+   "ref": 47.99,
+   "measure": 48.05
+  },
+  "s0509_left_inp": {
+   "ref": 52.21,
+   "measure": 52.31
+  },
+  "s0509_right_inp": {
+   "ref": 49.47,
+   "measure": 50.59
+  }
+ },
+ "patient": {
+  "patient_left_+0": {
+   "ref": 41.67,
+   "measure": 41.7
+  },
+  "patient_left_+10": {
+   "ref": 45.11,
+   "measure": 44.64
+  },
+  "patient_left_+20": {
+   "ref": 46.1,
+   "measure": 43.71
+  },
+  "patient_left_-10": {
+   "ref": 40.15,
+   "measure": 40.57
+  },
+  "patient_left_-20": {
+   "ref": 40.22,
+   "measure": 40.22
+  },
+  "patient_right_+0": {
+   "ref": 38.38,
+   "measure": 36.97
+  },
+  "patient_right_+10": {
+   "ref": 39.89,
+   "measure": 42.05
+  },
+  "patient_right_+20": {
+   "ref": 40.21,
+   "measure": 39.02
+  },
+  "patient_right_-10": {
+   "ref": 37.48,
+   "measure": 37.06
+  },
+  "patient_right_-20": {
+   "ref": 37.86,
+   "measure": 37.64
+  }
+ },
+ "ct_summary": {
+  "n": 48,
+  "mean_err": 0.3,
+  "mae": 1.05,
+  "max_abs": 8.49,
+  "n_over_3mm": 2,
+  "n_fail": 0
+ },
+ "app_samples": {
+  "clinical_xray_biplanar_femur": 44.96,
+  "sample_ct_totalseg_femur": 43.45,
+  "sample_xray_biplanar_femur": 45.98
+ }
+}

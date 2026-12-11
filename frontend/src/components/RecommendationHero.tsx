@@ -28,21 +28,8 @@ export const RecommendationHero: React.FC<Props> = ({
   const nsaDelta = measurements.neck_shaft_angle_deg - match.neck_shaft_angle_deg;
   const canalDelta = measurements.canal_width_mm - match.canal_width_mm;
 
-  const whyText = `Based on the patient's measured femoral head diameter (${measurements.head_diameter_mm.toFixed(
-    1
-  )} mm, Δ ${headDelta >= 0 ? "+" : ""}${headDelta.toFixed(
-    1
-  )} mm), neck-shaft angle (${measurements.neck_shaft_angle_deg.toFixed(
-    1
-  )}°, Δ ${nsaDelta >= 0 ? "+" : ""}${nsaDelta.toFixed(
-    1
-  )}°), and endosteal canal width (${measurements.canal_width_mm.toFixed(
-    1
-  )} mm, Δ ${canalDelta >= 0 ? "+" : ""}${canalDelta.toFixed(
-    1
-  )} mm), ${prediction.predicted_label} provides the closest anatomical match with a ${score.toFixed(
-    1
-  )}% fit score.`;
+  const sign = (v: number) => (v >= 0 ? "+" : "");
+  const whyText = `Matched on femoral head diameter (${measurements.head_diameter_mm.toFixed(1)} mm, Δ ${sign(headDelta)}${headDelta.toFixed(1)} mm) and endosteal canal width (${measurements.canal_width_mm.toFixed(1)} mm, Δ ${sign(canalDelta)}${canalDelta.toFixed(1)} mm): ${prediction.predicted_label} is the closest catalog match (${score.toFixed(1)}% fit score). ${measurements.neck_shaft_angle_confidence === "measured" ? `The neck-shaft angle (${measurements.neck_shaft_angle_deg.toFixed(0)}°, Δ ${sign(nsaDelta)}${nsaDelta.toFixed(0)}° from this stem) informs neck offset choice but does not change the stem size.` : "The neck-shaft angle could not be measured reliably on this mesh, so it is not used."}`;
 
   const bracketSizes = [...prediction.margin_sizes].sort((a, b) => a - b);
 

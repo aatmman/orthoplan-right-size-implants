@@ -134,7 +134,8 @@ export function getMediaUrl(filename: string, mode: RuntimeMode): string {
 async function ensureStaticAssetsLoaded(): Promise<StaticCache> {
   if (staticCache.cases.length > 0 && staticCache.catalog.length > 0) return staticCache;
 
-  const [xrayMetaResp, ctMetaResp, catResp, useResp] = await Promise.all([
+  const [clinMetaResp, xrayMetaResp, ctMetaResp, catResp, useResp] = await Promise.all([
+    fetch(`${DEMO_BASE}/clinical_xray_biplanar_femur.json`),
     fetch(`${DEMO_BASE}/sample_xray_biplanar_femur.json`),
     fetch(`${DEMO_BASE}/sample_ct_totalseg_femur.json`),
     fetch(`${DEMO_BASE}/implant_catalog.csv`),
@@ -146,7 +147,13 @@ async function ensureStaticAssetsLoaded(): Promise<StaticCache> {
   const ctMeta: CaseMeta = await ctMetaResp.json();
   ctMeta.has_ap_preview = false;
 
-  staticCache.cases = [xrayMeta, ctMeta];
+  const extra: CaseMeta[] = [];
+  if (clinMetaResp.ok) {
+    const clinMeta: CaseMeta = await clinMetaResp.json();
+    clinMeta.has_ap_preview = true;
+    extra.push(clinMeta);
+  }
+  staticCache.cases = [...extra, xrayMeta, ctMeta];
   staticCache.catalog = parseCatalogCsv(await catResp.text());
   staticCache.usage = parseUsageCsv(await useResp.text());
   return staticCache;
@@ -203,7 +210,10 @@ export async function fetchCaseBundle(
     const stlResp = await fetch(`${DEMO_BASE}/${meta.case_id}.stl`);
     const buf = await stlResp.arrayBuffer();
     mesh = parseStlToMeshPayload(buf);
-    measurements = measureFemurLocal(mesh);
+    // Prefer measurements made offline by core/measure.py (stored in the case JSON); the browser
+    // fallback is only for cases without them.
+    const stored = (meta as unknown as { measurements?: FemurMeasurements }).measurements;
+    measurements = stored && stored.head_center ? stored : measureFemurLocal(mesh);
     sc.meshes.set(meta.case_id, mesh);
     sc.measurements.set(meta.case_id, measurements);
   }

@@ -1,0 +1,97 @@
+{
+ "ensemble_members": [
+  "TwoDPermuteConcat dice=0.94",
+  "TwoDPermuteConcatModel acc=0.94",
+  "UNet dice=0.93",
+  "AttentionUnet dice=0.94"
+ ],
+ "drr_heldout": {
+  "protocol": "NAAMII TotalSeg-Femur DRR protocol re-implemented (ml/drr.py); 4 calibration + 20 evaluation test subjects",
+  "n_subjects": 20,
+  "n_cases": 40,
+  "single_models": {
+   "TwoDPermuteConcat ckpt val_dice=0.94": {
+    "dice": 92.5,
+    "hd95_mm": 3.47,
+    "asd_mm": 1.21
+   },
+   "TwoDPermuteConcatModel ckpt val_acc=0.94": {
+    "dice": 92.2,
+    "hd95_mm": 5.32,
+    "asd_mm": 1.33
+   },
+   "AttentionUnet ckpt val_dice=0.94": {
+    "dice": 92.18,
+    "hd95_mm": 3.55,
+    "asd_mm": 1.26
+   },
+   "SwinUNETR ckpt val_dice=0.94": {
+    "dice": 91.93,
+    "hd95_mm": 3.77,
+    "asd_mm": 1.29
+   },
+   "AttentionUnet ckpt val_acc=0.94": {
+    "dice": 91.79,
+    "hd95_mm": 3.7,
+    "asd_mm": 1.29
+   },
+   "UNet ckpt val_dice=0.93": {
+    "dice": 91.66,
+    "hd95_mm": 3.59,
+    "asd_mm": 1.32
+   },
+   "UNet ckpt val_acc=0.93": {
+    "dice": 91.23,
+    "hd95_mm": 4.19,
+    "asd_mm": 1.39
+   },
+   "MultiScale2DPermuteConcat ckpt val_acc=0.93": {
+    "dice": 90.69,
+    "hd95_mm": 4.37,
+    "asd_mm": 1.44
+   },
+   "UNETR ckpt val_dice=0.92": {
+    "dice": 90.46,
+    "hd95_mm": 5.2,
+    "asd_mm": 1.56
+   },
+   "MultiScale2DPermuteConcat ckpt val_dice=0.93": {
+    "dice": 90.33,
+    "hd95_mm": 5.27,
+    "asd_mm": 1.53
+   },
+   "OneDConcat ckpt val_dice=0.90": {
+    "dice": 88.39,
+    "hd95_mm": 6.09,
+    "asd_mm": 1.89
+   },
+   "OneDConcatModel ckpt val_acc=0.90": {
+    "dice": 88.29,
+    "hd95_mm": 5.62,
+    "asd_mm": 1.86
+   }
+  },
+  "ensemble": {
+   "dice": 92.95,
+   "hd95_mm": 3.19,
+   "asd_mm": 1.14
+  },
+  "attunet_merge_variants": {
+   "relu": 92.18,
+   "prelu": 71.02,
+   "identity": 35.3
+  }
+ },
+ "clinical_sim_heldout": {
+  "n": 80,
+  "raw": 41.7,
+  "bgsub40": 80.75,
+  "notebook_highpass": 54.48,
+  "translator": 91.19,
+  "translator+ensemble": 92.23,
+  "translator+ensemble_hd95_mm": 3.45,
+  "drr+ensemble": 92.94,
+  "note": "notebook_highpass measured on a separate cached render set of the same 40 cases (ml/eval_preprocess.py)"
+ },
+ "real_film": "no ground truth; see reconstruction_qa (self-consistency only)"
+}

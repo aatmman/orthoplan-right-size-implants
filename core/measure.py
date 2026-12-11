@@ -52,6 +52,12 @@ class FemurMeasurements:
     #: True when the medullary canal was measured directly from the endosteal
     #: wall; False when it was inferred from outer cortical diameter.
     canal_measured_directly: bool = False
+    #: "measured": section method with >= NSA_MIN_SHAFT_MM of straight shaft in view;
+    #: "low_short_shaft": section method on a shorter shaft; "unavailable": not measurable
+    #: (value is the old contact-loop estimate and must not be used).
+    neck_shaft_angle_confidence: str = "measured"
+    #: Length of straight shaft (mm) the NSA shaft axis was fitted on.
+    nsa_shaft_length_mm: float = 0.0
 
 
 class BaseAnatomyMeasurer(ABC):
@@ -756,9 +762,115 @@ def _detect_femoral_head(
     else:
         _, center, radius, rmse = best
 
-    # Polish: the femoral head is the dominant spherical surface in the
-    # proximal region, so a trimmed least-squares refit locks onto it.
-    return _refine_sphere_trimmed(prox_pts, center, radius, keep_fraction=0.70)
+    # Polish with a trimmed least-squares refit. Restrict it to a shell around the coarse
+    # sphere first: on real (non-synthetic) proximal femurs the head is often < 30% of the
+    # proximal points, and trimming the whole region drifts onto neck + trochanter.
+    shell = prox_pts[np.abs(np.linalg.norm(prox_pts - center, axis=1) - radius) <= max(2.0, 0.25 * radius)]
+    pts = shell if len(shell) >= 30 else prox_pts
+    return _refine_sphere_trimmed(pts, center, radius, keep_fraction=0.70)
+
+
+def _detect_head_by_normals(
+    mesh: trimesh.Trimesh,
+    region: np.ndarray,
+    r_min: float = 12.0,
+    r_max: float = 36.0,
+    r_step: float = 0.5,
+    bin_mm: float = 2.0,
+):
+    """
+    Femoral head by normal voting (a Hough transform for spheres).
+
+    Every surface patch of a sphere of radius r has its centre at p - r*n (n = outward
+    normal). For each trial radius, all proximal patches vote for that point; only the
+    femoral head is a true sphere, so its votes pile into one tight peak, whereas the
+    neck (saddle), trochanters and shaft (cylinder) smear theirs over lines and planes.
+    The peak is then refined by least squares on patches that both lie on the sphere
+    and face away from its centre, which keeps trochanter / neck points out of the fit.
+
+    `region`: boolean mask over faces to search (proximal part of the bone).
+    Returns (center, radius, rmse, support_area_fraction) or None if no clear head.
+    """
+    from scipy import ndimage as ndi
+
+    V = np.asarray(mesh.vertices, dtype=np.float64)
+    F = np.asarray(mesh.faces)
+    cent = V[F].mean(axis=1)
+    nrm = np.asarray(mesh.face_normals, dtype=np.float64)
+    area = np.asarray(mesh.area_faces, dtype=np.float64)
+    # Outward normals: decide orientation from the mesh itself (works for meshes that are not
+    # exactly watertight, where trimesh's signed volume is unreliable).
+    if float(np.sum(np.einsum("ij,ij->i", cent - np.average(cent, axis=0, weights=area), nrm) * area)) < 0:
+        nrm = -nrm
+    # Voting uses area-weighted vertex normals: smoother than face normals on voxel-derived
+    # (marching-cubes) meshes, whose staircase noise would scatter the votes.
+    vn = np.zeros_like(V)
+    np.add.at(vn, F.ravel(), np.repeat(nrm * area[:, None], 3, axis=0))
+    vn /= np.maximum(np.linalg.norm(vn, axis=1, keepdims=True), 1e-12)
+    va = np.zeros(len(V)); np.add.at(va, F.ravel(), np.repeat(area / 3.0, 3))
+    vsel = np.zeros(len(V), dtype=bool); vsel[F[region].ravel()] = True
+    p, n, w = V[vsel], vn[vsel], va[vsel]
+    if len(p) < 50:
+        return None
+
+    lo = p.min(axis=0) - r_max - 2 * bin_mm
+    shape = np.ceil((p.max(axis=0) + r_max + 2 * bin_mm - lo) / bin_mm).astype(int)
+    k = 5                                                # neighbourhood = 5 bins (10 mm) for normal noise
+    cands = []    # (voted area, centre, radius): the strongest peak per trial radius
+    for r in np.arange(r_min, r_max + 1e-9, r_step):
+        idx = np.floor((p - r * n - lo) / bin_mm).astype(int)
+        ok = np.all((idx >= 0) & (idx < shape), axis=1)
+        H = np.zeros(shape)
+        np.add.at(H, tuple(idx[ok].T), w[ok])
+        S = ndi.uniform_filter(H, size=k, mode="constant") * k ** 3
+        j = np.unravel_index(int(np.argmax(S)), S.shape)
+        cands.append((float(S[j]), lo + (np.array(j) + 0.5) * bin_mm, float(r)))
+    cands.sort(key=lambda c: -c[0])
+
+    def gate(C, R):
+        d_vec = cent - C
+        d = np.linalg.norm(d_vec, axis=1)
+        facing = np.einsum("ij,ij->i", d_vec, nrm) / np.maximum(d, 1e-9)
+        return d, (np.abs(d - R) <= max(1.0, 0.08 * R)) & (facing >= 0.9)
+
+    def refine(C, R):
+        # Least squares on faces that lie on the sphere AND face away from its centre: keeps
+        # neck / trochanter surfaces and sharp-edge normal artefacts out of the fit.
+        for _ in range(8):
+            _, inl = gate(C, R)
+            if inl.sum() < 12:
+                break
+            try:
+                C2, R2 = _fit_sphere_least_squares(cent[inl])
+            except (ValueError, np.linalg.LinAlgError):
+                break
+            if not np.all(np.isfinite(C2)) or not (0.7 * R <= R2 <= 1.3 * R) or not (r_min <= R2 <= r_max):
+                break
+            moved = float(np.linalg.norm(C2 - C)) + abs(R2 - R)
+            C, R = C2, R2
+            if moved < 1e-3:
+                break
+        d, inl = gate(C, R)
+        return C, float(R), d, inl
+
+    best = None
+    seen: list[tuple[np.ndarray, float]] = []
+    for tot, C0, R0 in cands:
+        if len(seen) >= 16:                              # shaft/neck line peaks can crowd out the head
+            break
+        if any(np.linalg.norm(C0 - c) < 4.0 and abs(R0 - r) < 3.0 for c, r in seen):
+            continue                                     # same peak at a neighbouring radius
+        seen.append((C0, R0))
+        C, R, d, inl = refine(C0, R0)
+        supp = float(area[inl].sum())                    # surface area that truly lies on this sphere
+        if supp / (4.0 * np.pi * R * R) < 0.15:          # less than 15% of a sphere: not a head
+            continue
+        if best is None or supp > best[0]:
+            rmse = float(np.sqrt(np.average((d[inl] - R) ** 2, weights=area[inl])))
+            best = (supp, C, R, rmse, supp / (4.0 * np.pi * R * R))
+    if best is None:
+        return None
+    return best[1], best[2], best[3], best[4]
 
 
 def _refine_head_inliers(vertices: np.ndarray, c: np.ndarray, r: float, iters: int = 3):
@@ -844,6 +956,176 @@ def _neck_directions(C: np.ndarray, origin: np.ndarray, axis: np.ndarray, angles
     return out
 
 
+
+# --- Neck-shaft angle from cross-sections --------------------------------------------------------
+# Shaft axis: line through the centroids of shaft cross-sections (distal end upwards, stopping where the
+# section stops being a single tube: lesser trochanter / metaphyseal flare). Neck axis: line from the
+# head centre through the centroid of the narrowest neck cross-section, found by searching the cutting
+# plane's orientation. Neither step uses a whole-mesh PCA, which tilts badly on short proximal windows.
+
+def _nsa_frame(n):
+    n = n / np.linalg.norm(n)
+    ref = np.array([1.0, 0, 0]) if abs(n[0]) < 0.9 else np.array([0, 1.0, 0])
+    u = np.cross(n, ref); u /= np.linalg.norm(u); v = np.cross(n, u)
+    return u, v
+
+
+def _nsa_loops(segs):
+    """Chain 2D segments (n,2,2) into closed loops; return [(area, centroid)] (outer loops only, holes subtracted)."""
+    key = lambda p: (round(float(p[0]), 4), round(float(p[1]), 4))
+    adj = {}
+    for i, (a, b) in enumerate(segs):
+        adj.setdefault(key(a), []).append((i, 1)); adj.setdefault(key(b), []).append((i, 0))
+    used = np.zeros(len(segs), bool); loops = []
+    for i0 in range(len(segs)):
+        if used[i0]: continue
+        used[i0] = True; pts = [segs[i0][0], segs[i0][1]]; cur = key(segs[i0][1]); start = key(segs[i0][0])
+        while cur != start:
+            nxt = None
+            for j, end in adj.get(cur, []):
+                if not used[j]: nxt = (j, end); break
+            if nxt is None: break
+            j, end = nxt; used[j] = True
+            p = segs[j][end]; pts.append(p); cur = key(p)
+        if cur == start and len(pts) >= 4:
+            P = np.asarray(pts[:-1]); x, y = P[:, 0], P[:, 1]; x1, y1 = np.roll(x, -1), np.roll(y, -1)
+            cr = x * y1 - x1 * y; A = cr.sum() / 2
+            if abs(A) < 1e-9: continue
+            cx = ((x + x1) * cr).sum() / (6 * A); cy = ((y + y1) * cr).sum() / (6 * A)
+            loops.append((abs(A), np.array([cx, cy]), P))
+    # nest: a loop inside another is a hole (canal); subtract and drop it
+    out = []
+    for k, (A, c, P) in enumerate(loops):
+        inside = any(A2 > A and _nsa_pip(c, P2) for m, (A2, c2, P2) in enumerate(loops) if m != k)
+        if not inside: out.append([A, c * A, P])
+    for k, (A, c, P) in enumerate(loops):
+        for o in out:
+            if o[0] > A and o[2] is not P and _nsa_pip(c, o[2]):
+                o[1] = o[1] - c * A; o[0] = o[0] - A; break
+    return [(o[0], o[1] / o[0], o[2]) for o in out if o[0] > 0]
+
+
+def _nsa_pip(pt, P):
+    x, y = pt; xs, ys = P[:, 0], P[:, 1]; xs1, ys1 = np.roll(xs, -1), np.roll(ys, -1)
+    c = ((ys > y) != (ys1 > y)) & (x < (xs1 - xs) * (y - ys) / (ys1 - ys + 1e-12) + xs)
+    return bool(c.sum() % 2)
+
+
+def _nsa_sections(mesh, origin, normal, heights):
+    """For each height along normal: list of (area, centroid3d) of filled loops."""
+    u, v = _nsa_frame(normal)
+    lines, to3d, _ = trimesh.intersections.mesh_multiplane(mesh, origin, normal, heights)
+    out = []
+    for segs, h in zip(lines, heights):
+        res = []
+        if len(segs):
+            res = [t for t in _nsa_loops(np.asarray(segs)) if t[0] > 1.0]
+        out.append(res)
+    return out, to3d
+
+
+def _nsa_to3(T, c2):
+    return (T @ np.array([c2[0], c2[1], 0.0, 1.0]))[:3]
+
+
+def _nsa_shaft_axis(mesh, C, R, iters=5):
+    """Shaft axis = line through centroids of cross-sections, from the distal end of the bone up to
+    where the section stops being one tube (lesser trochanter / flare). Centroids of oblique cuts
+    through a tube still lie on its axis, so a rough start converges."""
+    V = np.asarray(mesh.vertices)
+    far = V[np.linalg.norm(V - C, axis=1) > 2.4 * R]
+    if len(far) < 100: far = V
+    o = far.mean(0); _, _, vt = np.linalg.svd(far - o, full_matrices=False); a = vt[0]
+    if np.dot(C - o, a) < 0: a = -a          # a points proximal (towards head)
+    n_keep = 0
+    for _ in range(iters):
+        s = (V - o) @ a; lo = s.min(); hC = float((C - o) @ a)
+        hs = np.arange(lo + 1.5, hC - 0.8 * R, 1.5)
+        if len(hs) < 6: break
+        secs, T = _nsa_sections(mesh, o, a, hs)
+        rows = []
+        for (h, sec, Ti) in zip(hs, secs, T):
+            if not sec: rows.append(None); continue
+            sec = sorted(sec, key=lambda t: -t[0])
+            big = sec[0]; n_big = sum(1 for t in sec if t[0] > 0.1 * big[0])
+            rows.append((h, big[0], _nsa_to3(Ti, big[1]), n_big))
+        rows = [r for r in rows if r is not None]
+        if len(rows) < 6: break
+        areas = np.array([r[1] for r in rows])
+        ref = float(np.median(areas[: max(6, len(areas) // 3)]))
+        k0 = 0                                   # skip partial sections at the cut end of the window
+        while k0 < len(rows) - 6 and areas[k0] < 0.9 * ref: k0 += 1
+        base = float(np.median(areas[k0:k0 + 5]))
+        keep = []
+        for r in rows[k0:]:
+            if r[1] > 1.3 * base or r[3] > 1: break
+            if len(keep) >= 6:
+                P = np.array(keep); po = P.mean(0); _, _, vv = np.linalg.svd(P - po, full_matrices=False); ad = vv[0]
+                off = r[2] - po
+                if np.linalg.norm(off - (off @ ad) * ad) > 1.5: break
+            keep.append(r[2])
+        if len(keep) < 4: break
+        P = np.array(keep); o2 = P.mean(0); _, _, vt = np.linalg.svd(P - o2, full_matrices=False); a2 = vt[0]
+        if np.dot(a2, a) < 0: a2 = -a2
+        moved = float(np.linalg.norm(a2 - a)); o, a, n_keep = o2, a2, len(keep)
+        if moved < 1e-4: break
+    return o, a, n_keep * 1.5
+
+
+def _nsa_neck_axis(mesh, C, R, shaft_o, shaft_a):
+    # initial guess: from head centre towards the shaft axis point ~1.3R below the head along the shaft
+    foot = shaft_o + (float((C - shaft_o) @ shaft_a) - 1.0 * R) * shaft_a
+    n = foot - C; n /= np.linalg.norm(n)        # n points from head into neck
+    ds = np.linspace(1.0 * R, 1.75 * R, 8)
+
+    def score(nv):
+        nv = nv / np.linalg.norm(nv)
+        secs, T = _nsa_sections(mesh, C, nv, ds)
+        best = None
+        for d, sec, Ti in zip(ds, secs, T):
+            if not sec: continue
+            target = C + d * nv
+            t2 = (np.linalg.inv(Ti) @ np.append(target, 1.0))[:2]
+            cand = [(a, _nsa_to3(Ti, c)) for a, c, P in sec if a > 0.15 * R * R and _nsa_pip(t2, P)]
+            if not cand: continue
+            a, c3 = cand[0]
+            if best is None or a < best[0]: best = (a, c3, d)
+        return best
+    # coarse cone search then refine
+    u, v = _nsa_frame(n); bestv, bests = n, score(n)
+    for rad, steps in [(np.radians(30), 9), (np.radians(10), 7), (np.radians(3), 7)]:
+        cu, cv = _nsa_frame(bestv); cand = []
+        for i in np.linspace(-rad, rad, steps):
+            for j in np.linspace(-rad, rad, steps):
+                nv = bestv + np.tan(i) * cu + np.tan(j) * cv
+                cand.append(nv / np.linalg.norm(nv))
+        for nv in cand:
+            sc = score(nv)
+            if sc is not None and (bests is None or sc[0] < bests[0]): bestv, bests = nv, sc
+    iso = bests[1]
+    na = iso - C; na /= np.linalg.norm(na)          # neck axis: head centre -> isthmus centroid
+    return na, iso, bests[0], bestv
+
+
+
+
+def _neck_shaft_angle_sections(mesh: trimesh.Trimesh, C: np.ndarray, R: float):
+    """Return (nsa_deg, shaft_mm_used, shaft_origin, shaft_dir, neck_dir, isthmus) or None."""
+    try:
+        so, sa, shaft_mm = _nsa_shaft_axis(mesh, C, R)
+        na, iso, _, _ = _nsa_neck_axis(mesh, C, R, so, sa)
+    except Exception:
+        return None
+    ang = float(np.degrees(np.arccos(np.clip(np.dot(na, sa), -1.0, 1.0))))
+    if not np.isfinite(ang) or not (90.0 <= ang <= 170.0):
+        return None
+    return ang, float(shaft_mm), so, sa, na, iso
+
+#: Minimum straight shaft (mm) the shaft axis must be fitted on for the NSA to count as measured.
+#: Below this the field of view stops at / above the lesser trochanter (see ml/results_nsa.json).
+NSA_MIN_SHAFT_MM = 30.0
+
+
 class FemurHipMeasurer(BaseAnatomyMeasurer):
     """Approximate, demo-grade geometric measurer for proximal/full femur meshes."""
 
@@ -866,13 +1148,19 @@ class FemurHipMeasurer(BaseAnatomyMeasurer):
         # --- Femoral head detection (coarse on proximal 34%, then refine on full mesh) ---
         mesh_longest = float(np.linalg.norm(vertices.max(axis=0) - vertices.min(axis=0)))
         top_mask = s_proj >= s_max - 0.34 * s_span
-        head_center, head_radius, sphere_rmse = _detect_femoral_head(
-            vertices[top_mask], shaft_dir, mesh_longest
-        )
+        # Primary: normal-voting sphere detector over the whole bone. It does not rely on the
+        # shaft axis, which is unreliable on short proximal windows (128 mm reconstructions):
+        # the head is the largest truly spherical surface, so it wins on voted area.
+        hough = _detect_head_by_normals(mesh, np.ones(len(mesh.faces), dtype=bool))
+        if hough is not None:
+            head_center, head_radius, sphere_rmse, _ = hough
+        else:
+            # Fallback: earlier geometric search (fine on idealised synthetic meshes).
+            head_center, head_radius, sphere_rmse = _detect_femoral_head(
+                vertices[top_mask], shaft_dir, mesh_longest
+            )
+            head_center, head_radius, sphere_rmse, _ = _refine_head_inliers(vertices, head_center, head_radius)
         head_diameter_mm = float(2.0 * head_radius)
-
-        # Polish on full mesh inliers for maximum precision.
-        head_center, head_radius, sphere_rmse, _ = _refine_head_inliers(vertices, head_center, head_radius)
 
         # Medial direction: from the shaft axis towards the femoral head.
         head_rel = head_center - shaft_origin
@@ -925,6 +1213,20 @@ class FemurHipMeasurer(BaseAnatomyMeasurer):
                 if np.isfinite(t):
                     t_clamped = float(np.clip(t, min(t_lo, t_hi), max(t_lo, t_hi)))
                     neck_junction = shaft_origin + t_clamped * shaft_dir
+
+        # Section-based NSA replaces the contact-loop estimate when it succeeds (validated in
+        # ml/nsa_check.py); the contact-loop value above is kept only as a fallback.
+        sec = _neck_shaft_angle_sections(mesh, np.asarray(head_center, dtype=np.float64), float(head_radius))
+        nsa_shaft_mm = 0.0
+        if sec is not None and sec[1] >= NSA_MIN_SHAFT_MM:
+            nsa_deg, nsa_shaft_mm = sec[0], sec[1]
+            nsa_confidence = "measured"
+        elif sec is not None:
+            nsa_deg, nsa_shaft_mm = sec[0], sec[1]
+            nsa_confidence = "low_short_shaft"
+        else:
+            # The contact-loop estimate is unreliable (old method); keep it only as a flagged value.
+            nsa_confidence = "unavailable"
 
         # --- Canal width: cross-sectional analysis across the 15% - 45% shaft region ---
         slice_fracs = np.linspace(0.15, 0.45, 5)
@@ -1001,6 +1303,8 @@ class FemurHipMeasurer(BaseAnatomyMeasurer):
             quality=quality,
             label=DEMO_MEASUREMENT_LABEL,
             canal_measured_directly=canal_measured_directly,
+            neck_shaft_angle_confidence=nsa_confidence,
+            nsa_shaft_length_mm=round(nsa_shaft_mm, 1),
         )
 
 

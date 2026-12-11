@@ -67,7 +67,9 @@ def predict_implant_size(
 
     # Feature tolerances (denominator scales) & clinical matching weights
     tolerances = np.array([2.0, 4.0, 1.2], dtype=np.float64)
-    weights = np.array([0.35, 0.25, 0.40], dtype=np.float64)
+    # Neck-shaft angle weight is 0 until its measurement is validated: on 48 CT femurs the shaft-axis
+    # estimate it depends on is unreliable for 128 mm proximal windows. Head and canal keep their 0.35:0.40 ratio.
+    weights = np.array([0.4667, 0.0, 0.5333], dtype=np.float64)
 
     patient_vec = np.array(
         [

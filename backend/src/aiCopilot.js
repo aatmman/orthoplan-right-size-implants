@@ -89,7 +89,7 @@ function buildDeterministicFallback(userMessage, contextSnapshot, requestedModel
       }
     } else if (m.head_diameter_mm) {
       lines.push(
-        `- Patient Geometry: Head Ø **${m.head_diameter_mm} mm**, NSA **${m.neck_shaft_angle_deg}°**, Canal **${m.canal_width_mm} mm**.`
+        `- Patient Geometry: Head Ø **${m.head_diameter_mm} mm**, NSA **${m.neck_shaft_angle_confidence === "measured" ? m.neck_shaft_angle_deg + "° (reference only)" : "not reliably measurable"}**, Canal **${m.canal_width_mm} mm**.`
       );
       if (pred.predicted_label) {
         lines.push(

@@ -31,13 +31,17 @@ export const SizingMatrixView: React.FC<Props> = ({ measurements, prediction, ca
       max: 60,
       unit: "mm",
     },
-    {
-      label: "Neck-shaft angle (°)",
-      patient: measurements.neck_shaft_angle_deg,
-      catalog: selectedItem.neck_shaft_angle_deg,
-      max: 150,
-      unit: "°",
-    },
+    ...(measurements.neck_shaft_angle_confidence === "measured"
+      ? [
+          {
+            label: "Neck-shaft angle (°) · reference",
+            patient: measurements.neck_shaft_angle_deg,
+            catalog: selectedItem.neck_shaft_angle_deg,
+            max: 150,
+            unit: "°",
+          },
+        ]
+      : []),
     {
       label: "Canal width (mm)",
       patient: measurements.canal_width_mm,
@@ -311,7 +315,7 @@ export const SizingMatrixView: React.FC<Props> = ({ measurements, prediction, ca
             </div>
             <div>
               <h2 className="text-base font-semibold text-ink">30-size parametric stem catalog (synthetic)</h2>
-              <p className="text-sm text-ink-secondary">Click any row to inspect it in the chart and comparison panel above</p>
+              <p className="text-sm text-ink-secondary">Reference — expand to browse all sizes; clicking a row loads it into the comparison above</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -319,7 +323,12 @@ export const SizingMatrixView: React.FC<Props> = ({ measurements, prediction, ca
             <Badge tone="accent">AI recommended ★</Badge>
           </div>
         </div>
-        <div className="max-h-72 overflow-auto rounded-lg border border-line">
+        <details className="group">
+        <summary className="cursor-pointer list-none text-sm font-medium text-primary hover:underline">
+          <span className="group-open:hidden">Show all 30 sizes</span>
+          <span className="hidden group-open:inline">Hide catalog</span>
+        </summary>
+        <div className="mt-3 max-h-72 overflow-auto rounded-lg border border-line">
           <table className="w-full text-left text-sm">
             <thead className="sticky top-0 border-b border-line bg-subtle text-xs font-semibold uppercase tracking-wide text-ink-secondary">
               <tr>
@@ -369,6 +378,7 @@ export const SizingMatrixView: React.FC<Props> = ({ measurements, prediction, ca
             </tbody>
           </table>
         </div>
+        </details>
       </Card>
     </div>
   );

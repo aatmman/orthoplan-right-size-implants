@@ -1,0 +1,36 @@
+{
+ "drr": {
+  "n": 20,
+  "dice": 84.46
+ },
+ "raw": {
+  "n": 40,
+  "dice": 17.46
+ },
+ "bgsub40": {
+  "n": 40,
+  "dice": 51.1
+ },
+ "translator": {
+  "n": 40,
+  "dice": 80.54
+ },
+ "drr+ensemble": {
+  "n": 20,
+  "dice": 86.27,
+  "hd95_mm": 6.42
+ },
+ "translator+ensemble": {
+  "n": 40,
+  "dice": 82.32,
+  "hd95_mm": 7.62
+ },
+ "single_model": "TwoDPermuteConcat__dice=0.86",
+ "ensemble": [
+  "TwoDPermuteConcat__dice=0.86",
+  "SwinUNETR__dice=0.85",
+  "UNet__dice=0.85",
+  "MultiScale2DPermuteConcat__acc=0.85"
+ ],
+ "note": "bgsub40 key = Gaussian background subtraction with sigma 18 px (= 40 mm at 2.25 mm/px)"
+}

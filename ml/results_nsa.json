@@ -1,0 +1,627 @@
+{
+ "synthetic": [
+  {
+   "true": 115,
+   "antev": 15.9,
+   "variant": "full",
+   "new": 115.14,
+   "old": 114.65,
+   "confidence": "measured"
+  },
+  {
+   "true": 115,
+   "antev": 13.6,
+   "variant": "w128",
+   "new": 115.09,
+   "old": 112.5,
+   "confidence": "measured"
+  },
+  {
+   "true": 115,
+   "antev": 21.6,
+   "variant": "w100",
+   "new": 115.62,
+   "old": 170.0,
+   "confidence": "measured"
+  },
+  {
+   "true": 120,
+   "antev": 15.4,
+   "variant": "full",
+   "new": 120.1,
+   "old": 119.45,
+   "confidence": "measured"
+  },
+  {
+   "true": 120,
+   "antev": 3.4,
+   "variant": "w128",
+   "new": 120.61,
+   "old": 117.95,
+   "confidence": "measured"
+  },
+  {
+   "true": 120,
+   "antev": 14.3,
+   "variant": "w100",
+   "new": 121.18,
+   "old": 170.0,
+   "confidence": "measured"
+  },
+  {
+   "true": 125,
+   "antev": 2.1,
+   "variant": "full",
+   "new": 125.03,
+   "old": 124.6,
+   "confidence": "measured"
+  },
+  {
+   "true": 125,
+   "antev": 11.3,
+   "variant": "w128",
+   "new": 125.56,
+   "old": 122.8,
+   "confidence": "measured"
+  },
+  {
+   "true": 125,
+   "antev": 7.5,
+   "variant": "w100",
+   "new": 127.4,
+   "old": 170.0,
+   "confidence": "low_short_shaft"
+  },
+  {
+   "true": 130,
+   "antev": 11.0,
+   "variant": "full",
+   "new": 130.09,
+   "old": 129.45,
+   "confidence": "measured"
+  },
+  {
+   "true": 130,
+   "antev": 18.9,
+   "variant": "w128",
+   "new": 130.45,
+   "old": 170.0,
+   "confidence": "measured"
+  },
+  {
+   "true": 130,
+   "antev": 2.9,
+   "variant": "w100",
+   "new": 132.09,
+   "old": 170.0,
+   "confidence": "low_short_shaft"
+  },
+  {
+   "true": 135,
+   "antev": 3.7,
+   "variant": "full",
+   "new": 135.01,
+   "old": 134.55,
+   "confidence": "measured"
+  },
+  {
+   "true": 135,
+   "antev": 6.7,
+   "variant": "w128",
+   "new": 135.51,
+   "old": 134.0,
+   "confidence": "measured"
+  },
+  {
+   "true": 135,
+   "antev": 18.0,
+   "variant": "w100",
+   "new": 170.0,
+   "old": 170.0,
+   "confidence": "unavailable"
+  },
+  {
+   "true": 140,
+   "antev": 8.6,
+   "variant": "full",
+   "new": 140.02,
+   "old": 139.7,
+   "confidence": "measured"
+  },
+  {
+   "true": 140,
+   "antev": 3.1,
+   "variant": "w128",
+   "new": 140.89,
+   "old": 136.9,
+   "confidence": "measured"
+  },
+  {
+   "true": 140,
+   "antev": 20.5,
+   "variant": "w100",
+   "new": 170.0,
+   "old": 170.0,
+   "confidence": "unavailable"
+  },
+  {
+   "true": 145,
+   "antev": 10.2,
+   "variant": "full",
+   "new": 144.99,
+   "old": 145.35,
+   "confidence": "measured"
+  },
+  {
+   "true": 145,
+   "antev": 2.0,
+   "variant": "w128",
+   "new": 146.23,
+   "old": 144.55,
+   "confidence": "measured"
+  },
+  {
+   "true": 145,
+   "antev": 9.5,
+   "variant": "w100",
+   "new": 93.21,
+   "old": 170.0,
+   "confidence": "low_short_shaft"
+  },
+  {
+   "true": 150,
+   "antev": 22.0,
+   "variant": "full",
+   "new": 150.08,
+   "old": 149.4,
+   "confidence": "measured"
+  },
+  {
+   "true": 150,
+   "antev": 16.7,
+   "variant": "w128",
+   "new": 150.65,
+   "old": 159.0,
+   "confidence": "measured"
+  },
+  {
+   "true": 150,
+   "antev": 17.9,
+   "variant": "w100",
+   "new": 102.91,
+   "old": 170.0,
+   "confidence": "low_short_shaft"
+  }
+ ],
+ "synthetic_summary": {
+  "new_full": {
+   "n": 8,
+   "n_fail": 0,
+   "mean": 0.06,
+   "mae": 0.06,
+   "p90_abs": 0.11,
+   "max_abs": 0.14
+  },
+  "new_w128": {
+   "n": 8,
+   "n_fail": 0,
+   "mean": 0.62,
+   "mae": 0.62,
+   "p90_abs": 0.99,
+   "max_abs": 1.23
+  },
+  "new_w100": {
+   "n": 8,
+   "n_fail": 0,
+   "mean": -3.45,
+   "mae": 21.27,
+   "p90_abs": 48.5,
+   "max_abs": 51.79
+  },
+  "old_full": {
+   "n": 8,
+   "n_fail": 0,
+   "mean": -0.36,
+   "mae": 0.44,
+   "p90_abs": 0.57,
+   "max_abs": 0.6
+  },
+  "old_w128": {
+   "n": 8,
+   "n_fail": 0,
+   "mean": 4.71,
+   "mae": 7.54,
+   "p90_abs": 18.3,
+   "max_abs": 40.0
+  },
+  "old_w100": {
+   "n": 8,
+   "n_fail": 0,
+   "mean": 37.5,
+   "mae": 37.5,
+   "p90_abs": 51.5,
+   "max_abs": 55.0
+  },
+  "new_full_measured_only": {
+   "n": 8,
+   "n_fail": 0,
+   "mean": 0.06,
+   "mae": 0.06,
+   "p90_abs": 0.11,
+   "max_abs": 0.14,
+   "n_flagged": 0
+  },
+  "new_w128_measured_only": {
+   "n": 8,
+   "n_fail": 0,
+   "mean": 0.62,
+   "mae": 0.62,
+   "p90_abs": 0.99,
+   "max_abs": 1.23,
+   "n_flagged": 0
+  },
+  "new_w100_measured_only": {
+   "n": 2,
+   "n_fail": 0,
+   "mean": 0.9,
+   "mae": 0.9,
+   "p90_abs": 1.12,
+   "max_abs": 1.18,
+   "n_flagged": 6
+  }
+ },
+ "recon": [
+  {
+   "id": "s0015_left",
+   "ct": 114.67,
+   "ct_conf": "low_short_shaft",
+   "recon": 107.72,
+   "recon_conf": "low_short_shaft"
+  },
+  {
+   "id": "s0015_right",
+   "ct": 116.07,
+   "ct_conf": "low_short_shaft",
+   "recon": 96.88,
+   "recon_conf": "low_short_shaft"
+  },
+  {
+   "id": "s0016_left",
+   "ct": 170.0,
+   "ct_conf": "unavailable",
+   "recon": 93.87,
+   "recon_conf": "low_short_shaft"
+  },
+  {
+   "id": "s0016_right",
+   "ct": 160.05,
+   "ct_conf": "unavailable",
+   "recon": 170.0,
+   "recon_conf": "unavailable"
+  },
+  {
+   "id": "s0053_left",
+   "ct": 170.0,
+   "ct_conf": "unavailable",
+   "recon": 113.9,
+   "recon_conf": "unavailable"
+  },
+  {
+   "id": "s0053_right",
+   "ct": 170.0,
+   "ct_conf": "unavailable",
+   "recon": 110.0,
+   "recon_conf": "unavailable"
+  },
+  {
+   "id": "s0072_left",
+   "ct": 170.0,
+   "ct_conf": "unavailable",
+   "recon": 133.55,
+   "recon_conf": "unavailable"
+  },
+  {
+   "id": "s0072_right",
+   "ct": 91.65,
+   "ct_conf": "low_short_shaft",
+   "recon": 93.48,
+   "recon_conf": "low_short_shaft"
+  },
+  {
+   "id": "s0074_left",
+   "ct": 94.25,
+   "ct_conf": "low_short_shaft",
+   "recon": 170.0,
+   "recon_conf": "unavailable"
+  },
+  {
+   "id": "s0074_right",
+   "ct": 91.52,
+   "ct_conf": "low_short_shaft",
+   "recon": 123.2,
+   "recon_conf": "unavailable"
+  },
+  {
+   "id": "s0095_left",
+   "ct": 110.0,
+   "ct_conf": "unavailable",
+   "recon": 170.0,
+   "recon_conf": "unavailable"
+  },
+  {
+   "id": "s0095_right",
+   "ct": 168.2,
+   "ct_conf": "unavailable",
+   "recon": 140.85,
+   "recon_conf": "unavailable"
+  },
+  {
+   "id": "s0104_left",
+   "ct": 118.62,
+   "ct_conf": "measured",
+   "recon": 122.34,
+   "recon_conf": "measured"
+  },
+  {
+   "id": "s0104_right",
+   "ct": 114.0,
+   "ct_conf": "measured",
+   "recon": 122.58,
+   "recon_conf": "measured"
+  },
+  {
+   "id": "s0109_left",
+   "ct": 91.19,
+   "ct_conf": "low_short_shaft",
+   "recon": 99.1,
+   "recon_conf": "low_short_shaft"
+  },
+  {
+   "id": "s0109_right",
+   "ct": 169.05,
+   "ct_conf": "unavailable",
+   "recon": 97.24,
+   "recon_conf": "low_short_shaft"
+  },
+  {
+   "id": "s0120_left",
+   "ct": 126.25,
+   "ct_conf": "low_short_shaft",
+   "recon": 98.34,
+   "recon_conf": "low_short_shaft"
+  },
+  {
+   "id": "s0120_right",
+   "ct": 90.38,
+   "ct_conf": "low_short_shaft",
+   "recon": 92.9,
+   "recon_conf": "low_short_shaft"
+  },
+  {
+   "id": "s0133_left",
+   "ct": 110.0,
+   "ct_conf": "unavailable",
+   "recon": 150.15,
+   "recon_conf": "unavailable"
+  },
+  {
+   "id": "s0133_right",
+   "ct": 165.25,
+   "ct_conf": "unavailable",
+   "recon": 110.0,
+   "recon_conf": "unavailable"
+  },
+  {
+   "id": "s0141_left",
+   "ct": 116.01,
+   "ct_conf": "low_short_shaft",
+   "recon": 104.14,
+   "recon_conf": "low_short_shaft"
+  },
+  {
+   "id": "s0141_right",
+   "ct": 111.99,
+   "ct_conf": "low_short_shaft",
+   "recon": 107.24,
+   "recon_conf": "low_short_shaft"
+  },
+  {
+   "id": "s0143_left",
+   "ct": 168.1,
+   "ct_conf": "unavailable",
+   "recon": 170.0,
+   "recon_conf": "unavailable"
+  },
+  {
+   "id": "s0143_right",
+   "ct": 110.0,
+   "ct_conf": "unavailable",
+   "recon": 170.0,
+   "recon_conf": "unavailable"
+  },
+  {
+   "id": "s0166_left",
+   "ct": 110.0,
+   "ct_conf": "unavailable",
+   "recon": 110.0,
+   "recon_conf": "unavailable"
+  },
+  {
+   "id": "s0166_right",
+   "ct": 170.0,
+   "ct_conf": "unavailable",
+   "recon": 110.0,
+   "recon_conf": "unavailable"
+  },
+  {
+   "id": "s0171_left",
+   "ct": 170.0,
+   "ct_conf": "unavailable",
+   "recon": 94.4,
+   "recon_conf": "low_short_shaft"
+  },
+  {
+   "id": "s0171_right",
+   "ct": 170.0,
+   "ct_conf": "unavailable",
+   "recon": 92.19,
+   "recon_conf": "low_short_shaft"
+  },
+  {
+   "id": "s0174_left",
+   "ct": 121.18,
+   "ct_conf": "low_short_shaft",
+   "recon": 121.14,
+   "recon_conf": "measured"
+  },
+  {
+   "id": "s0174_right",
+   "ct": 100.99,
+   "ct_conf": "low_short_shaft",
+   "recon": 102.58,
+   "recon_conf": "low_short_shaft"
+  },
+  {
+   "id": "s0192_left",
+   "ct": 110.0,
+   "ct_conf": "unavailable",
+   "recon": 170.0,
+   "recon_conf": "unavailable"
+  },
+  {
+   "id": "s0192_right",
+   "ct": 170.0,
+   "ct_conf": "unavailable",
+   "recon": 170.0,
+   "recon_conf": "unavailable"
+  },
+  {
+   "id": "s0210_left",
+   "ct": 106.05,
+   "ct_conf": "low_short_shaft",
+   "recon": 104.9,
+   "recon_conf": "low_short_shaft"
+  },
+  {
+   "id": "s0210_right",
+   "ct": 125.73,
+   "ct_conf": "low_short_shaft",
+   "recon": 128.75,
+   "recon_conf": "low_short_shaft"
+  },
+  {
+   "id": "s0212_left",
+   "ct": 118.64,
+   "ct_conf": "low_short_shaft",
+   "recon": 116.47,
+   "recon_conf": "low_short_shaft"
+  },
+  {
+   "id": "s0212_right",
+   "ct": 156.95,
+   "ct_conf": "unavailable",
+   "recon": 170.0,
+   "recon_conf": "unavailable"
+  },
+  {
+   "id": "s0229_left",
+   "ct": 149.64,
+   "ct_conf": "low_short_shaft",
+   "recon": 90.05,
+   "recon_conf": "low_short_shaft"
+  },
+  {
+   "id": "s0229_right",
+   "ct": 144.35,
+   "ct_conf": "low_short_shaft",
+   "recon": 145.39,
+   "recon_conf": "low_short_shaft"
+  },
+  {
+   "id": "s0339_left",
+   "ct": 110.0,
+   "ct_conf": "unavailable",
+   "recon": 100.57,
+   "recon_conf": "low_short_shaft"
+  },
+  {
+   "id": "s0339_right",
+   "ct": 99.45,
+   "ct_conf": "low_short_shaft",
+   "recon": 98.43,
+   "recon_conf": "low_short_shaft"
+  },
+  {
+   "id": "s0341_left",
+   "ct": 170.0,
+   "ct_conf": "unavailable",
+   "recon": 147.65,
+   "recon_conf": "unavailable"
+  },
+  {
+   "id": "s0341_right",
+   "ct": 169.0,
+   "ct_conf": "unavailable",
+   "recon": 110.0,
+   "recon_conf": "unavailable"
+  },
+  {
+   "id": "s0375_left",
+   "ct": 99.62,
+   "ct_conf": "low_short_shaft",
+   "recon": 97.07,
+   "recon_conf": "low_short_shaft"
+  },
+  {
+   "id": "s0375_right",
+   "ct": 102.61,
+   "ct_conf": "low_short_shaft",
+   "recon": 97.17,
+   "recon_conf": "low_short_shaft"
+  },
+  {
+   "id": "s0502_left",
+   "ct": 170.0,
+   "ct_conf": "unavailable",
+   "recon": 109.14,
+   "recon_conf": "low_short_shaft"
+  },
+  {
+   "id": "s0502_right",
+   "ct": 98.41,
+   "ct_conf": "low_short_shaft",
+   "recon": 161.55,
+   "recon_conf": "unavailable"
+  },
+  {
+   "id": "s0509_left",
+   "ct": 115.55,
+   "ct_conf": "low_short_shaft",
+   "recon": 128.96,
+   "recon_conf": "low_short_shaft"
+  },
+  {
+   "id": "s0509_right",
+   "ct": 103.6,
+   "ct_conf": "low_short_shaft",
+   "recon": 91.74,
+   "recon_conf": "low_short_shaft"
+  }
+ ],
+ "recon_summary": {
+  "n": 48,
+  "n_fail": 0,
+  "mean": -9.24,
+  "mae": 28.37,
+  "p90_abs": 65.74,
+  "max_abs": 77.81
+ },
+ "recon_summary_both_measured": {
+  "n": 2,
+  "n_fail": 0,
+  "mean": 6.15,
+  "mae": 6.15,
+  "p90_abs": 8.09,
+  "max_abs": 8.58
+ }
+}

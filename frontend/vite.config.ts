@@ -1,6 +1,8 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
+const API_TARGET = process.env.API_TARGET || "http://127.0.0.1:4000";
+
 export default defineConfig({
   base: process.env.VITE_BASE_PATH || "/",
   plugins: [react()],
@@ -10,7 +12,7 @@ export default defineConfig({
     strictPort: false,
     proxy: {
       "/api": {
-        target: "http://127.0.0.1:4000",
+        target: API_TARGET,
         changeOrigin: true,
       },
     },
@@ -21,7 +23,7 @@ export default defineConfig({
     strictPort: false,
     proxy: {
       "/api": {
-        target: "http://127.0.0.1:4000",
+        target: API_TARGET,
         changeOrigin: true,
       },
     },

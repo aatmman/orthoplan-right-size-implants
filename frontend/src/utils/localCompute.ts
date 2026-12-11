@@ -319,6 +319,9 @@ export function measureFemurLocal(mesh: MeshPayload): FemurMeasurements {
   return {
     head_diameter_mm: Number((2 * sphere.radius).toFixed(2)),
     neck_shaft_angle_deg: Number(nsaDeg.toFixed(2)),
+    // The in-browser estimate is the old, unvalidated method: never present it as measured.
+    neck_shaft_angle_confidence: "unavailable",
+    nsa_shaft_length_mm: 0,
     canal_width_mm: Number(canalWidth.toFixed(2)),
     cortical_outer_diameter_mm: Number(corticalOuter.toFixed(2)),
     sphere_fit_rmse_mm: Number(sphere.rmse.toFixed(3)),
@@ -356,7 +359,7 @@ export function predictImplantSizeLocal(
   margin = 1
 ): SizePrediction {
   const tol = [2.0, 4.0, 1.2];
-  const w = [0.35, 0.25, 0.4];
+  const w = [0.4667, 0, 0.5333]; // NSA weight 0 until its measurement is validated (mirrors core/sizing.py)
   const p = [measurements.head_diameter_mm, measurements.neck_shaft_angle_deg, measurements.canal_width_mm];
 
   const scored = catalog
@@ -787,7 +790,7 @@ export function runStaticCopilotFallback(
     );
   } else if (m.head_diameter_mm) {
     lines.push(
-      `- Patient Geometry: Head Ø **${m.head_diameter_mm} mm**, NSA **${m.neck_shaft_angle_deg}°**, Canal **${m.canal_width_mm} mm**.`
+      `- Patient Geometry: Head Ø **${m.head_diameter_mm} mm**, NSA **${m.neck_shaft_angle_confidence === "measured" ? m.neck_shaft_angle_deg + "° (reference only)" : "not reliably measurable"}**, Canal **${m.canal_width_mm} mm**.`
     );
     if (pred.predicted_label) {
       lines.push(`- Recommended Primary Stem: **${pred.predicted_label}** (${pred.confidence_band}).`);

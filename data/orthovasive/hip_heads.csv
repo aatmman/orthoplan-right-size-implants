@@ -1,0 +1,7 @@
+type,diameter_mm,neck_offsets_mm,material,source_url
+modular head (AVATAR range),22.2,"-4,0,+4",CoCrMo or BIOLOX delta ceramic,https://www.orthovasive.com/wp-content/uploads/2023/09/Avatar-Nx_compressed.pdf
+modular head (AVATAR range),28,"-4,0,+4,+8",CoCrMo or BIOLOX delta ceramic,https://www.orthovasive.com/wp-content/uploads/2023/09/Avatar-Nx_compressed.pdf
+modular head (AVATAR range),32,"-4,0,+4,+8",CoCrMo or BIOLOX delta ceramic,https://www.orthovasive.com/wp-content/uploads/2023/09/Avatar-Nx_compressed.pdf
+modular head (AVATAR range),36,"-4,0,+4,+8",CoCrMo or BIOLOX delta ceramic,https://www.orthovasive.com/wp-content/uploads/2023/09/Avatar-Nx_compressed.pdf
+bipolar head,OD 37-43 / ID 22.2,"-4,0,+4",,https://www.orthovasive.com/wp-content/uploads/2023/09/Avatar-Nx_compressed.pdf
+bipolar head,OD 45-53 / ID 28,"-4,0,+4,+8",,https://www.orthovasive.com/wp-content/uploads/2023/09/Avatar-Nx_compressed.pdf
