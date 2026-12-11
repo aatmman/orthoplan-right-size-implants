@@ -11,6 +11,8 @@ export interface CaseMeta {
   sha256?: string;
   notes?: string;
   has_ap_preview?: boolean;
+  ap_preview?: string;
+  lat_preview?: string;
 }
 
 export interface MeshPayload {
@@ -29,6 +31,9 @@ export interface FemurMeasurements {
   shaft_axis_start: [number, number, number];
   shaft_axis_end: [number, number, number];
   neck_junction: [number, number, number];
+  /** "measured" | "low_short_shaft" | "unavailable" (see core/measure.py). Missing = unavailable. */
+  neck_shaft_angle_confidence?: "measured" | "low_short_shaft" | "unavailable";
+  nsa_shaft_length_mm?: number;
   label: string;
   quality: {
     vertex_count: number;
@@ -51,6 +56,8 @@ export interface CatalogItem {
   distal_width_mm: number;
   offset_mm: number;
   unit_cost_usd: number;
+  /** True when femoral heads are separate parts that fit every stem (real catalogs). */
+  head_modular?: boolean;
   is_synthetic: boolean;
   synthetic_note: string;
 }

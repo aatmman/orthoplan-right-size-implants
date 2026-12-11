@@ -31,6 +31,7 @@ import type {
   SimulationResult,
   SizePrediction,
 } from "../types";
+import { sizeNo } from "../utils/sizes";
 
 const LazySurgicalViewport3D = lazy(() =>
   import("../components/SurgicalViewport3D").then((m) => ({ default: m.SurgicalViewport3D }))
@@ -153,7 +154,7 @@ export const LandingView: React.FC<Props> = ({
 
             <p className="mt-6 max-w-xl text-base leading-relaxed text-ink-secondary sm:text-lg">
               OrthoPlan reconstructs 3D proximal femur anatomy from biplanar X-rays or CT/MRI, simulates cortical
-              clearance in real time, and shrinks a 30-size hospital tray into a verified
+              clearance in real time, and shrinks a full hospital tray into a verified
               <strong className="font-semibold text-ink"> ±1 sterile surgical kit</strong>.
             </p>
 
@@ -304,7 +305,7 @@ export const LandingView: React.FC<Props> = ({
                   </div>
                   <div className="text-xs text-secondary">
                     {prediction
-                      ? prediction.margin_sizes.map((s) => `S${String(s).padStart(2, "0")}`).join(" · ")
+                      ? prediction.margin_sizes.map((s) => `S${sizeNo(s)}`).join(" · ")
                       : "S14 · S15 · S16"}
                   </div>
                 </div>
@@ -425,7 +426,7 @@ export const LandingView: React.FC<Props> = ({
                 Weighted size prediction
               </h3>
               <p className="cap-muted mt-2.5 text-sm leading-relaxed">
-                Toleration-weighted nearest-neighbour match against the 30-size catalog, returning a ±1 safety bracket.
+                Toleration-weighted nearest-neighbour match against Orthovasive's 9-size SIGNATURE stem range, returning a ±1 safety bracket.
               </p>
               <div className="mt-5 inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 font-mono text-sm text-primary-soft">
                 <span className="tabular-nums">
@@ -479,7 +480,7 @@ export const LandingView: React.FC<Props> = ({
                 Hospital kit optimization
               </h3>
               <p className="cap-muted mt-2.5 text-sm leading-relaxed">
-                Shrinks the 30-size tray to a verified demand-covering kit, with QR manifests and OR traceability.
+                Shrinks the full tray to a verified demand-covering kit, with QR manifests and OR traceability.
               </p>
               <div className="mt-5 inline-flex items-center gap-2 rounded-lg border border-accent-border bg-accent-soft px-2.5 py-1.5 font-mono text-sm text-accent">
                 <span className="tabular-nums">
@@ -609,7 +610,7 @@ export const LandingView: React.FC<Props> = ({
                         />
                       </div>
                       <div className="mt-1.5 text-xs text-ink-secondary">
-                        {simulation ? `size ${String(simulation.size_id).padStart(2, "0")} seated` : "run simulation"}
+                        {simulation ? `size ${sizeNo(simulation.size_id)} seated` : "run simulation"}
                       </div>
                     </div>
 
@@ -698,7 +699,7 @@ export const LandingView: React.FC<Props> = ({
                                   : "border-line bg-subtle text-ink-secondary"
                               }`}
                             >
-                              Size {String(sid).padStart(2, "0")}
+                              Size {sizeNo(sid)}
                             </span>
                           ))
                         ) : (
@@ -880,7 +881,7 @@ export const LandingView: React.FC<Props> = ({
             Why 2D templating fails — and how OrthoPlan fixes it
           </h2>
           <p className="mt-3 text-base leading-relaxed text-ink-secondary sm:text-lg">
-            Hospitals ship entire 30-size implant racks for every hip arthroplasty because 2D X-ray overlays cannot
+            Hospitals ship entire implant trays (15–30 sizes) for every hip arthroplasty because 2D X-ray overlays cannot
             guarantee 3D canal fit.
           </p>
         </div>

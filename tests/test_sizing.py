@@ -6,7 +6,7 @@ from core.measure import FemurMeasurements, MeshQualityReport
 from core.sizing import load_catalog, predict_implant_size
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-CATALOG_PATH = PROJECT_ROOT / "data" / "implant_catalog.csv"
+CATALOG_PATH = PROJECT_ROOT / "data" / "legacy" / "implant_catalog_synthetic30.csv"
 
 
 def _dummy_measurements(head_mm: float, nsa_deg: float, canal_mm: float) -> FemurMeasurements:

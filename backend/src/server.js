@@ -25,6 +25,8 @@ import {
   saveSimulationPlan,
 } from "./db.js";
 import { isApiKeyConfigured, MODEL_CATALOG, runSurgicalCopilot } from "./aiCopilot.js";
+import { platformRouter } from "./platformRoutes.js";
+import { seedIfEmpty } from "./platformDb.js";
 
 const PORT = Number(process.env.PORT || 4000);
 const GEOMETRY_URL = process.env.GEOMETRY_URL || "http://127.0.0.1:8001";
@@ -36,6 +38,9 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 
 
 app.use(cors());
 app.use(express.json({ limit: "25mb" }));
+
+if (seedIfEmpty()) console.log("Platform database seeded with synthetic demo organisations and kits.");
+app.use("/api/v1", platformRouter());
 
 // Serve precomputed AP/Lateral preview images cleanly
 app.use("/api/precomputed-media", express.static(PRECOMPUTED_DIR));

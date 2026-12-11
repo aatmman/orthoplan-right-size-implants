@@ -1,0 +1,197 @@
+{
+  "schema_version": "1.0",
+  "case_id": "clinical_xray_biplanar_femur",
+  "anatomy": "hip_femur",
+  "modality": "biplanar_xray",
+  "source_views": [
+    "AP",
+    "Lateral"
+  ],
+  "model_name": "xrayto3D-benchmark ensemble (TwoDPermuteConcat + TwoDPermuteConcat + UNet + AttentionUnet) + clinical->DRR translator",
+  "units": "mm",
+  "coordinate_frame": "RAS (x=Right, y=Anterior, z=Superior), z=0 at distal cut",
+  "anatomy_note": "proximal femur from the network (128 mm field of view); shaft below it built from the two radiographic silhouettes (elliptical sections), not predicted",
+  "is_synthetic": false,
+  "fallback_mode": false,
+  "extents_mm": [
+    82.8,
+    57.1,
+    229.1
+  ],
+  "watertight": true,
+  "volume_cm3": 212.5,
+  "faces": 90000,
+  "sha256": "ff64de8b30733ed3e7eae01dd1f1efe5f01e23ab936d4843acd833b3455f0f3f",
+  "reconstruction_qa": {
+    "flip_lat": true,
+    "preprocessing": "translator",
+    "confidence": 0.842,
+    "ensemble_member_sd": 0.106,
+    "ap_silhouette_dice": 0.771,
+    "lat_silhouette_dice": 0.748,
+    "ap_head_px": [
+      77.1,
+      123.8,
+      47.1
+    ],
+    "lat_head_px": [
+      129.8,
+      103.0,
+      49.9
+    ],
+    "ap_mm_per_px": 0.4942,
+    "lat_mm_per_px": 0.4672,
+    "scale_source": "femoral-head radius prior 23.3 mm",
+    "ensemble": [
+      "TwoDPermuteConcat",
+      "TwoDPermuteConcat",
+      "UNet",
+      "AttentionUnet"
+    ],
+    "side": "left",
+    "shaft_extension": {
+      "shaft_ml_diam_mm": 25.4,
+      "shaft_ap_diam_mm": 27.5,
+      "extended_to_mm_below_head": 213.0
+    }
+  },
+  "ap_preview": "clinical_xray_biplanar_femur_ap.png",
+  "lat_preview": "clinical_xray_biplanar_femur_lat.png",
+  "accuracy_reference": {
+    "ensemble_members": [
+      "TwoDPermuteConcat dice=0.94",
+      "TwoDPermuteConcatModel acc=0.94",
+      "UNet dice=0.93",
+      "AttentionUnet dice=0.94"
+    ],
+    "drr_heldout": {
+      "protocol": "NAAMII TotalSeg-Femur DRR protocol re-implemented (ml/drr.py); 4 calibration + 20 evaluation test subjects",
+      "n_subjects": 20,
+      "n_cases": 40,
+      "single_models": {
+        "TwoDPermuteConcat ckpt val_dice=0.94": {
+          "dice": 92.5,
+          "hd95_mm": 3.47,
+          "asd_mm": 1.21
+        },
+        "TwoDPermuteConcatModel ckpt val_acc=0.94": {
+          "dice": 92.2,
+          "hd95_mm": 5.32,
+          "asd_mm": 1.33
+        },
+        "AttentionUnet ckpt val_dice=0.94": {
+          "dice": 92.18,
+          "hd95_mm": 3.55,
+          "asd_mm": 1.26
+        },
+        "SwinUNETR ckpt val_dice=0.94": {
+          "dice": 91.93,
+          "hd95_mm": 3.77,
+          "asd_mm": 1.29
+        },
+        "AttentionUnet ckpt val_acc=0.94": {
+          "dice": 91.79,
+          "hd95_mm": 3.7,
+          "asd_mm": 1.29
+        },
+        "UNet ckpt val_dice=0.93": {
+          "dice": 91.66,
+          "hd95_mm": 3.59,
+          "asd_mm": 1.32
+        },
+        "UNet ckpt val_acc=0.93": {
+          "dice": 91.23,
+          "hd95_mm": 4.19,
+          "asd_mm": 1.39
+        },
+        "MultiScale2DPermuteConcat ckpt val_acc=0.93": {
+          "dice": 90.69,
+          "hd95_mm": 4.37,
+          "asd_mm": 1.44
+        },
+        "UNETR ckpt val_dice=0.92": {
+          "dice": 90.46,
+          "hd95_mm": 5.2,
+          "asd_mm": 1.56
+        },
+        "MultiScale2DPermuteConcat ckpt val_dice=0.93": {
+          "dice": 90.33,
+          "hd95_mm": 5.27,
+          "asd_mm": 1.53
+        },
+        "OneDConcat ckpt val_dice=0.90": {
+          "dice": 88.39,
+          "hd95_mm": 6.09,
+          "asd_mm": 1.89
+        },
+        "OneDConcatModel ckpt val_acc=0.90": {
+          "dice": 88.29,
+          "hd95_mm": 5.62,
+          "asd_mm": 1.86
+        }
+      },
+      "ensemble": {
+        "dice": 92.95,
+        "hd95_mm": 3.19,
+        "asd_mm": 1.14
+      },
+      "attunet_merge_variants": {
+        "relu": 92.18,
+        "prelu": 71.02,
+        "identity": 35.3
+      }
+    },
+    "clinical_sim_heldout": {
+      "n": 80,
+      "raw": 41.7,
+      "bgsub40": 80.75,
+      "notebook_highpass": 54.48,
+      "translator": 91.19,
+      "translator+ensemble": 92.23,
+      "translator+ensemble_hd95_mm": 3.45,
+      "drr+ensemble": 92.94,
+      "note": "notebook_highpass measured on a separate cached render set of the same 40 cases (ml/eval_preprocess.py)"
+    },
+    "real_film": "no ground truth; see reconstruction_qa (self-consistency only)"
+  },
+  "notes": "Approximate, demo-grade. Decision-support prototype, not for clinical use. 3D shape inferred from TWO radiographs (AP + Lateral); a single view is not sufficient. Networks were trained on CT-derived DRRs (TotalSegmentator, left proximal femur, 128 mm cube); accuracy_reference gives held-out DRR Dice and simulated-clinical Dice, NOT accuracy on this film, which has no ground truth. Absolute scale: femoral-head radius prior 23.3 mm.",
+  "measurements": {
+    "head_diameter_mm": 44.96,
+    "neck_shaft_angle_deg": 115.02,
+    "canal_width_mm": 14.28,
+    "cortical_outer_diameter_mm": 25.97,
+    "sphere_fit_rmse_mm": 0.809,
+    "head_center": [
+      18.629,
+      1.473,
+      209.016
+    ],
+    "shaft_axis_start": [
+      13.837,
+      13.335,
+      -1.757
+    ],
+    "shaft_axis_end": [
+      -11.45,
+      -4.016,
+      158.904
+    ],
+    "neck_junction": [
+      -15.102,
+      -6.522,
+      182.112
+    ],
+    "quality": {
+      "vertex_count": 45002,
+      "face_count": 90000,
+      "components_found": 1,
+      "unit_scaled_from_meters": false,
+      "is_watertight": true,
+      "sha256": "e37e04a214105482582b504e0d2d510d41835db9c5b684f5bc9bb7a0a494a20b"
+    },
+    "label": "approximate, demo-grade",
+    "canal_measured_directly": false,
+    "neck_shaft_angle_confidence": "measured",
+    "nsa_shaft_length_mm": 102.0
+  }
+}

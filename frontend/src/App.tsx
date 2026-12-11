@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Bot,
@@ -23,6 +24,7 @@ import { SimulatorView } from "./views/SimulatorView";
 import { SizingMatrixView } from "./views/SizingMatrixView";
 import { KitTrackingView } from "./views/KitTrackingView";
 import { PreOpReportView } from "./views/PreOpReportView";
+import { ImagingStep } from "./portal/plan/ImagingStep";
 import {
   detectRuntimeMode,
   fetchCaseBundle,
@@ -48,8 +50,28 @@ import type {
   SizePrediction,
   TrackingEventRecord,
 } from "./types";
+import { sizeName } from "./utils/sizes";
 
-type TabId = "landing" | "case" | "simulator" | "sizing" | "kits" | "report";
+export type TabId = "landing" | "case" | "simulator" | "sizing" | "kits" | "report";
+export type WorkstationTab = Exclude<TabId, "landing">;
+
+export interface KitStepContext {
+  caseMeta: CaseMeta;
+  measurements: FemurMeasurements;
+  prediction: SizePrediction;
+}
+
+interface AppProps {
+  /** "landing": public home page. "workstation": the surgeon planning tool inside the signed-in portal. */
+  mode?: "landing" | "workstation";
+  tab?: WorkstationTab;
+  onTabChange?: (tab: WorkstationTab) => void;
+  /** Landing CTAs call this instead of switching tabs (the portal requires sign-in). */
+  onEnterPortal?: (tab: WorkstationTab) => void;
+  /** Replaces the demo kit-optimizer step with the real kit request flow. */
+  renderKitStep?: (ctx: KitStepContext) => React.ReactNode;
+  initialCaseId?: string;
+}
 
 const WORKFLOW_STEPS: {
   id: TabId;
@@ -61,6 +83,15 @@ const WORKFLOW_STEPS: {
   { id: "simulator", shortLabel: "Simulate", label: "3D Pre-Op Simulator", icon: Box },
   { id: "sizing", shortLabel: "Size", label: "Sizing & Morphometry", icon: Layers },
   { id: "kits", shortLabel: "Kits", label: "Kits & Traceability", icon: PackageCheck },
+];
+
+// Planning order: check the imaging, measure and pick a size, template it in 3D, then order the kit and file the report.
+const WORKSTATION_STEPS: { id: WorkstationTab; label: string; hint: string }[] = [
+  { id: "case", label: "Imaging", hint: "Choose the case and check the source imaging" },
+  { id: "sizing", label: "Measure & size", hint: "Review measurements and the recommended size" },
+  { id: "simulator", label: "3D templating", hint: "Fit the stem in 3D and approve the plan" },
+  { id: "kits", label: "Kit request", hint: "Send the right-size kit request" },
+  { id: "report", label: "Report", hint: "Print or save the pre-op report" },
 ];
 
 function friendlyErrorMessage(err: unknown, fallback: string): string {
@@ -75,11 +106,16 @@ function friendlyErrorMessage(err: unknown, fallback: string): string {
   return fallback;
 }
 
-export function App() {
-  const [activeTab, setActiveTab] = useState<TabId>("landing");
+export function App({ mode = "landing", tab, onTabChange, onEnterPortal, renderKitStep, initialCaseId }: AppProps = {}) {
+  const isWorkstation = mode === "workstation";
+  const [activeTab, setActiveTab] = useState<TabId>(isWorkstation ? tab || "case" : "landing");
+  useEffect(() => {
+    if (isWorkstation && tab) setActiveTab(tab);
+  }, [isWorkstation, tab]);
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(() => {
+    if (!isWorkstation) return false;
     try {
       return localStorage.getItem("orthoplan_onboarded_v1") !== "1";
     } catch {
@@ -145,6 +181,11 @@ export function App() {
 
   const navigateToTab = useCallback(
     (nextTab: TabId) => {
+      if (!isWorkstation && nextTab !== "landing") {
+        onEnterPortal?.(nextTab);
+        return;
+      }
+      if (isWorkstation && nextTab === "landing") return;
       if (nextTab === "report" && activeTab === "simulator") {
         const canvas = document.querySelector("canvas");
         if (canvas instanceof HTMLCanvasElement) {
@@ -156,8 +197,9 @@ export function App() {
         }
       }
       setActiveTab(nextTab);
+      if (isWorkstation) onTabChange?.(nextTab as WorkstationTab);
     },
-    [activeTab]
+    [activeTab, isWorkstation, onEnterPortal, onTabChange]
   );
 
   useEffect(() => {
@@ -169,6 +211,7 @@ export function App() {
       }
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (!isWorkstation) return;
       if (e.key === "1") navigateToTab("case");
       else if (e.key === "2") navigateToTab("simulator");
       else if (e.key === "3") navigateToTab("sizing");
@@ -177,7 +220,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [navigateToTab]);
+  }, [navigateToTab, isWorkstation]);
 
   const runSimulation = useCallback(
     async (
@@ -329,7 +372,7 @@ export function App() {
         setHospitals(init.hospitals);
 
         if (init.cases.length > 0) {
-          await loadCaseBundle(init.cases[0].case_id, detected.mode, init.catalog);
+          await loadCaseBundle((initialCaseId && init.cases.some((c) => c.case_id === initialCaseId) ? initialCaseId : init.cases[0].case_id), detected.mode, init.catalog);
         }
         if (init.hospitals.length > 0) {
           setSelectedHospital(init.hospitals[0]);
@@ -375,7 +418,7 @@ export function App() {
     refreshKitAndEvents(selectedHospital, includeLiveEvents);
     pushToast({
       title: "Pre-op plan saved",
-      description: `Size ${String(simParams.size_id).padStart(2, "0")} recorded for ${activeMeta.case_id}.`,
+      description: `${sizeName(simParams.size_id)} recorded for ${activeMeta.case_id}.`,
       tone: "success",
     });
   };
@@ -391,7 +434,7 @@ export function App() {
     await refreshKitAndEvents(selectedHospital, includeLiveEvents);
     pushToast({
       title: "Implant event logged",
-      description: `Size ${String(payload.implant_size).padStart(2, "0")} marked as ${payload.event_type}.`,
+      description: `${sizeName(payload.implant_size)} marked as ${payload.event_type}.`,
       tone: "info",
     });
   };
@@ -458,11 +501,96 @@ export function App() {
     return "available";
   };
 
+  // Planning steps live inside the portal's single top bar (#shell-header-slot) instead of a second header row.
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (isWorkstation) setHeaderSlot(document.getElementById("shell-header-slot"));
+  }, [isWorkstation]);
+  const curIdx = WORKSTATION_STEPS.findIndex((s) => s.id === activeTab);
+  const stepNav = isWorkstation ? (
+    <div className="no-print flex min-w-0 flex-1 items-center gap-3">
+      <nav className="flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-xl bg-[#F1F4F9] p-1" aria-label="Planning steps">
+        {WORKSTATION_STEPS.map((s, i) => {
+          const active = activeTab === s.id;
+          const done = hasLoadedCase && i < curIdx;
+          const locked = !hasLoadedCase && s.id !== "case";
+          return (
+            <button
+              key={s.id}
+              type="button"
+              disabled={locked}
+              onClick={() => navigateToTab(s.id)}
+              aria-current={active ? "page" : undefined}
+              title={s.hint}
+              className={`flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-[12.5px] font-medium transition-all ${
+                active
+                  ? "bg-white text-[#1E40AF] shadow-[0_1px_2px_rgba(16,24,40,0.08),0_0_0_1px_rgba(30,64,175,0.12)]"
+                  : locked
+                    ? "cursor-not-allowed text-ink-muted/60"
+                    : "text-ink-secondary hover:text-ink"
+              }`}
+            >
+              <span
+                className={`flex h-[18px] w-[18px] items-center justify-center rounded-full text-[10px] font-semibold ${
+                  active ? "bg-[#1E40AF] text-white" : done ? "bg-[#DCF5EA] text-[#0E8A5F]" : "bg-white text-ink-muted ring-1 ring-[#E1E6EF]"
+                }`}
+              >
+                {done ? "✓" : i + 1}
+              </span>
+              {s.label}
+            </button>
+          );
+        })}
+      </nav>
+      <div className="ml-auto flex shrink-0 items-center gap-2">
+        {activeMeta && (
+          <span className="hidden max-w-[220px] truncate rounded-md bg-[#F1F4F9] px-2 py-1 font-mono text-[11.5px] text-ink-secondary xl:inline" title={activeMeta.case_id}>
+            {activeMeta.case_id}
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={() => setCopilotOpen(true)}
+          className="flex h-8 items-center gap-1.5 rounded-lg bg-[#1E40AF] px-3 text-[12.5px] font-medium text-white shadow-[0_4px_12px_-4px_rgba(30,64,175,0.6)] hover:brightness-110"
+        >
+          <Bot className="h-4 w-4" />
+          <span className="hidden md:inline">Copilot</span>
+        </button>
+      </div>
+    </div>
+  ) : null;
+  const workstationBar = stepNav ? (headerSlot ? createPortal(stepNav, headerSlot) : <div className="flex h-[52px] items-center border-b border-line bg-white px-4">{stepNav}</div>) : null;
+
+  const stepIdx = WORKSTATION_STEPS.findIndex((s) => s.id === activeTab);
+  const prevStep = stepIdx > 0 ? WORKSTATION_STEPS[stepIdx - 1] : null;
+  const nextStep = stepIdx >= 0 && stepIdx < WORKSTATION_STEPS.length - 1 ? WORKSTATION_STEPS[stepIdx + 1] : null;
+  const workstationFooter = isWorkstation ? (
+    <div className="no-print sticky bottom-0 z-20 flex items-center justify-between gap-3 border-t border-[#E8ECF3] bg-white/85 px-5 py-2 backdrop-blur-xl">
+      <div className="min-w-0 text-[12.5px] text-ink-secondary">
+        <span className="font-medium text-ink">Step {stepIdx + 1} of {WORKSTATION_STEPS.length}</span>
+        <span className="hidden sm:inline"> · {WORKSTATION_STEPS[stepIdx]?.hint}</span>
+      </div>
+      <div className="flex gap-2">
+        {prevStep && (
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigateToTab(prevStep.id)}>
+            Back
+          </button>
+        )}
+        {nextStep && (
+          <button type="button" className="btn btn-primary btn-sm" disabled={!hasLoadedCase} onClick={() => navigateToTab(nextStep.id)}>
+            Continue to {nextStep.label.replace(/^\w/, (c) => c.toLowerCase())}
+          </button>
+        )}
+      </div>
+    </div>
+  ) : null;
+
   return (
-    <div className="app-ambient min-h-screen p-3 sm:p-5 lg:p-7">
-      <div className="app-canvas mx-auto flex min-h-[calc(100dvh-1.5rem)] max-w-[1560px] flex-col sm:min-h-[calc(100dvh-2.5rem)] lg:min-h-[calc(100dvh-3.5rem)]">
+    <div className={isWorkstation ? "min-h-full" : "app-ambient min-h-screen p-3 sm:p-5 lg:p-7"}>
+      <div className={isWorkstation ? "flex min-h-full flex-col" : "app-canvas mx-auto flex min-h-[calc(100dvh-1.5rem)] max-w-[1560px] flex-col sm:min-h-[calc(100dvh-2.5rem)] lg:min-h-[calc(100dvh-3.5rem)]"}>
+      {workstationBar}
       {/* Unified Light Clinical Header */}
-      <header className="sticky top-0 z-40 border-b border-black/[0.05] bg-[#f4f6f9]/85 backdrop-blur-xl">
+      {!isWorkstation && <header className="sticky top-0 z-40 border-b border-black/[0.05] bg-[#f4f6f9]/85 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
           <button
             type="button"
@@ -637,17 +765,19 @@ export function App() {
             </nav>
           </div>
         )}
-      </header>
+      </header>}
 
       {/* Main Workspace */}
       <main
         className={
           activeTab === "landing"
             ? "w-full flex-1"
-            : "mx-auto w-full max-w-[1440px] flex-1 space-y-6 px-4 py-6 sm:px-6 sm:py-8"
+            : isWorkstation
+              ? "w-full flex-1 space-y-5 px-4 py-4 sm:px-5"
+              : "mx-auto w-full max-w-[1440px] flex-1 space-y-6 px-4 py-6 sm:px-6 sm:py-8"
         }
       >
-        {activeTab !== "landing" && (
+        {activeTab !== "landing" && !isWorkstation && (
           <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-default bg-subtle/80 px-4 py-2.5 text-sm text-secondary shadow-sm">
             <span>
               <strong className="font-semibold text-primary">Decision-support prototype</strong> · Synthetic / demo data for
@@ -702,12 +832,25 @@ export function App() {
               />
             )}
 
-            {activeTab === "case" && (
+            {activeTab === "case" && isWorkstation && (
+              <ImagingStep
+                cases={cases}
+                activeMeta={activeMeta}
+                apUrl={getMediaUrl(activeMeta?.ap_preview || "", runtimeMode)}
+                latUrl={getMediaUrl(activeMeta?.lat_preview || "", runtimeMode)}
+                measurements={measurements}
+                loading={loadingCase}
+                onSelectCase={(cid) => loadCaseBundle(cid)}
+                onUploadStl={handleUploadStl}
+              />
+            )}
+
+            {activeTab === "case" && !isWorkstation && (
               <CaseImagingView
                 cases={cases}
                 activeMeta={activeMeta}
-                apPreviewUrl={getMediaUrl("sample_xray_ap.png", runtimeMode)}
-                latPreviewUrl={getMediaUrl("sample_xray_lat.png", runtimeMode)}
+                apPreviewUrl={getMediaUrl(activeMeta?.ap_preview || "sample_xray_ap.png", runtimeMode)}
+                latPreviewUrl={getMediaUrl(activeMeta?.lat_preview || "sample_xray_lat.png", runtimeMode)}
                 onSelectCase={(cid) => loadCaseBundle(cid)}
                 onUploadStl={handleUploadStl}
                 onProceedToSimulator={() => navigateToTab("simulator")}
@@ -748,7 +891,10 @@ export function App() {
               <SizingMatrixView measurements={measurements} prediction={prediction} catalog={catalog} />
             )}
 
-            {activeTab === "kits" && !loadingCase && prediction && (
+            {activeTab === "kits" && !loadingCase && prediction && renderKitStep && activeMeta && measurements &&
+              renderKitStep({ caseMeta: activeMeta, measurements, prediction })}
+
+            {activeTab === "kits" && !loadingCase && prediction && !renderKitStep && (
               <KitTrackingView
                 caseId={activeMeta?.case_id || "DEMO-CASE"}
                 hospitals={hospitals}
@@ -779,6 +925,7 @@ export function App() {
           </motion.div>
         </AnimatePresence>
       </main>
+      {workstationFooter}
 
       <ToastContainer toasts={toasts} onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))} />
 

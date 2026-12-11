@@ -1,7 +1,9 @@
 import React from "react";
+import { nsaInfo } from "../utils/nsa";
 import { Activity, Printer, CheckCircle2, ShieldCheck, Download, AlertTriangle } from "lucide-react";
 import { Badge, Card, InfoBanner, Stat } from "../components/ui";
 import type { CaseMeta, FemurMeasurements, SimulationParamsState, SimulationResult, SizePrediction } from "../types";
+import { sizeNo } from "../utils/sizes";
 
 interface Props {
   meta: CaseMeta;
@@ -81,7 +83,7 @@ export const PreOpReportView: React.FC<Props> = ({
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
               <span className="text-ink-secondary">±1 Surgical bracket:</span>
               <span className="font-mono font-medium text-ink">
-                {prediction.margin_sizes.map((s) => `S${String(s).padStart(2, "0")}`).join(" · ")}
+                {prediction.margin_sizes.map((s) => `S${sizeNo(s)}`).join(" · ")}
               </span>
             </div>
             <div className="mt-2 flex items-center gap-2 text-xs">
@@ -111,22 +113,6 @@ export const PreOpReportView: React.FC<Props> = ({
               {simParams.seating_offset_mm.toFixed(1)} mm
               {simParams.neck_offset_mode === "high" && " · High offset"}
             </div>
-            {simulation && (
-              <div className="mt-2 flex flex-wrap gap-2">
-                <div className="flex items-center gap-1.5 rounded-lg border border-accent/30 bg-accent-soft px-2.5 py-1.5 text-xs font-mono font-semibold text-accent">
-                  <span>Clearance</span>
-                  <span className={simulation.min_endosteal_clearance_mm < 0.8 ? "text-warning" : "font-semibold"}>
-                    {simulation.min_endosteal_clearance_mm.toFixed(2)} mm
-                  </span>
-                </div>
-                <div className="flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary-soft px-2.5 py-1.5 text-xs font-mono font-semibold text-primary">
-                  <span>Canal fill</span>
-                  <span className={simulation.canal_fill_pct < 72 ? "text-warning" : "font-semibold"}>
-                    {simulation.canal_fill_pct.toFixed(1)}%
-                  </span>
-                </div>
-              </div>
-            )}
           </div>
         </div>
 
@@ -147,8 +133,9 @@ export const PreOpReportView: React.FC<Props> = ({
               />
               <Stat
                 label="Neck-shaft angle"
-                value={measurements.neck_shaft_angle_deg.toFixed(2)}
-                unit="°"
+                value={nsaInfo(measurements).text.replace("°", "")}
+                unit={nsaInfo(measurements).text === "—" ? "" : "°"}
+                helper={nsaInfo(measurements).note}
               />
               <Stat
                 label="Endosteal canal width"
@@ -255,7 +242,8 @@ export const PreOpReportView: React.FC<Props> = ({
           tone="warning"
           title="Clinical disclaimer:"
         >
-          Decision-support prototype, not for clinical use. Synthetic catalogs, hospital histories, and sample
+          Decision-support prototype, not for clinical use. Stem sizes, lengths and offsets are from Orthovasive's
+          SIGNATURE brochure; stem widths and prices are estimates. Hospital histories are synthetic, and sample
           reconstructions are for research and educational demonstration only.
         </InfoBanner>
 

@@ -3,6 +3,7 @@ import { ArrowLeftRight, TrendingDown, Zap, Search, Target } from "lucide-react"
 import { RecommendationHero } from "../components/RecommendationHero";
 import { Badge, Card } from "../components/ui";
 import type { CatalogItem, FemurMeasurements, SizePrediction } from "../types";
+import { sizeNo } from "../utils/sizes";
 
 interface Props {
   measurements: FemurMeasurements;
@@ -15,7 +16,7 @@ export const SizingMatrixView: React.FC<Props> = ({ measurements, prediction, ca
   const [compareSizeA, setCompareSizeA] = useState<number>(prediction.predicted_size_id);
   const [compareSizeB, setCompareSizeB] = useState<number>(
     prediction.margin_sizes.find((s) => s !== prediction.predicted_size_id) ??
-      Math.min(30, prediction.predicted_size_id + 1)
+      Math.min(Math.max(...catalog.map((c) => c.size_id)), prediction.predicted_size_id + 1)
   );
 
   const selectedItem = catalog.find((c) => c.size_id === selectedSizeId) ?? prediction.catalog_match;
@@ -23,21 +24,32 @@ export const SizingMatrixView: React.FC<Props> = ({ measurements, prediction, ca
   const itemB = catalog.find((c) => c.size_id === compareSizeB) ?? prediction.catalog_match;
 
   // Normalized chart metrics comparing Patient vs Selected Catalog Size
+  // Real catalogs (SIGNATURE) use separate heads that fit every stem, so the patient's head size does not
+  // pick the stem and is not compared with it.
+  const headModular = catalog.length > 0 && catalog.every((c) => c.head_modular);
   const chartMetrics = [
-    {
-      label: "Head diameter (mm)",
-      patient: measurements.head_diameter_mm,
-      catalog: selectedItem.head_diameter_mm,
-      max: 60,
-      unit: "mm",
-    },
-    {
-      label: "Neck-shaft angle (°)",
-      patient: measurements.neck_shaft_angle_deg,
-      catalog: selectedItem.neck_shaft_angle_deg,
-      max: 150,
-      unit: "°",
-    },
+    ...(headModular
+      ? []
+      : [
+          {
+            label: "Head diameter (mm)",
+            patient: measurements.head_diameter_mm,
+            catalog: selectedItem.head_diameter_mm,
+            max: 60,
+            unit: "mm",
+          },
+        ]),
+    ...(measurements.neck_shaft_angle_confidence === "measured"
+      ? [
+          {
+            label: "Neck-shaft angle (°) · reference",
+            patient: measurements.neck_shaft_angle_deg,
+            catalog: selectedItem.neck_shaft_angle_deg,
+            max: 150,
+            unit: "°",
+          },
+        ]
+      : []),
     {
       label: "Canal width (mm)",
       patient: measurements.canal_width_mm,
@@ -47,7 +59,7 @@ export const SizingMatrixView: React.FC<Props> = ({ measurements, prediction, ca
     },
   ];
 
-  // Canal width curve across 30-size catalog
+  // Canal width curve across the catalog
   const minCanal = Math.min(...catalog.map((c) => c.canal_width_mm), measurements.canal_width_mm) - 1;
   const maxCanal = Math.max(...catalog.map((c) => c.canal_width_mm), measurements.canal_width_mm) + 1;
   const svgW = 520;
@@ -89,7 +101,7 @@ export const SizingMatrixView: React.FC<Props> = ({ measurements, prediction, ca
               <div>
                 <h2 className="text-base font-semibold text-ink">Patient vs. catalog morphometry</h2>
                 <p className="text-sm text-ink-secondary">
-                  Comparing patient anatomy against <strong className="text-ink">{selectedItem.size_label}</strong> (synthetic catalog)
+                  Comparing patient anatomy against <strong className="text-ink">{selectedItem.size_label}</strong> ({selectedItem.is_synthetic ? "synthetic catalog" : "Orthovasive catalog; stem width estimated"})
                 </p>
               </div>
             </div>
@@ -139,15 +151,22 @@ export const SizingMatrixView: React.FC<Props> = ({ measurements, prediction, ca
                 </div>
               );
             })}
+            {headModular && (
+              <p className="rounded-lg bg-subtle px-3 py-2 text-xs text-ink-secondary">
+                <span className="font-medium text-ink">Femoral head: separate part.</span> Patient head{" "}
+                <span className="font-mono">{measurements.head_diameter_mm.toFixed(1)} mm</span>. SIGNATURE heads (28 / 32 / 36 mm)
+                fit every stem size, so the head is chosen with the cup, not by this stem size.
+              </p>
+            )}
           </div>
 
-          {/* 30-Size Canal Width Curve - Enhanced */}
+          {/* Canal width curve */}
           {catalog.length > 0 && (
             <div className="mt-5 border-t border-line pt-4">
               <div className="mb-2 flex items-center justify-between text-sm">
                 <span className="flex items-center gap-1.5 font-medium text-ink">
                   <Zap className="h-3.5 w-3.5 text-accent" />
-                  Canal width across 30-size catalog
+                  Canal width across SIGNATURE sizes 0–8
                 </span>
                 <span className="font-mono tabular-nums text-primary">
                   Patient: {measurements.canal_width_mm.toFixed(1)} mm
@@ -210,11 +229,9 @@ export const SizingMatrixView: React.FC<Props> = ({ measurements, prediction, ca
                 </svg>
                 {/* Size index labels at bottom */}
                 <div className="flex justify-between px-2 text-xs text-ink-muted font-mono">
-                  <span>Size 1</span>
-                  <span>Size 8</span>
-                  <span>Size 15</span>
-                  <span>Size 22</span>
-                  <span>Size 30</span>
+                  {catalog.map((c) => (
+                    <span key={c.size_id}>{sizeNo(c.size_id)}</span>
+                  ))}
                 </div>
               </div>
             </div>
@@ -302,7 +319,7 @@ export const SizingMatrixView: React.FC<Props> = ({ measurements, prediction, ca
         </Card>
       </div>
 
-      {/* Interactive 30-Size Catalog Table - Enhanced */}
+      {/* Catalog table */}
       <Card className="shadow-card-hover">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -310,8 +327,8 @@ export const SizingMatrixView: React.FC<Props> = ({ measurements, prediction, ca
               <Search className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="text-base font-semibold text-ink">30-size parametric stem catalog (synthetic)</h2>
-              <p className="text-sm text-ink-secondary">Click any row to inspect it in the chart and comparison panel above</p>
+              <h2 className="text-base font-semibold text-ink">Orthovasive SIGNATURE stem sizes (length and offset real; width estimated)</h2>
+              <p className="text-sm text-ink-secondary">Reference — expand to browse all sizes; clicking a row loads it into the comparison above</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -319,7 +336,12 @@ export const SizingMatrixView: React.FC<Props> = ({ measurements, prediction, ca
             <Badge tone="accent">AI recommended ★</Badge>
           </div>
         </div>
-        <div className="max-h-72 overflow-auto rounded-lg border border-line">
+        <details className="group">
+        <summary className="cursor-pointer list-none text-sm font-medium text-primary hover:underline">
+          <span className="group-open:hidden">Show all 9 sizes</span>
+          <span className="hidden group-open:inline">Hide catalog</span>
+        </summary>
+        <div className="mt-3 max-h-72 overflow-auto rounded-lg border border-line">
           <table className="w-full text-left text-sm">
             <thead className="sticky top-0 border-b border-line bg-subtle text-xs font-semibold uppercase tracking-wide text-ink-secondary">
               <tr>
@@ -369,6 +391,7 @@ export const SizingMatrixView: React.FC<Props> = ({ measurements, prediction, ca
             </tbody>
           </table>
         </div>
+        </details>
       </Card>
     </div>
   );

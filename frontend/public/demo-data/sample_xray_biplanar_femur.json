@@ -12,5 +12,44 @@
   "is_synthetic": true,
   "fallback_mode": true,
   "sha256": "d6cb67402e9e80205b8839c83a46e637fbf5e2fa3a8c58e2139a1c8cf877635b",
-  "notes": "Synthetic biplanar X-ray (AP + Lateral) demo bundle. Decision-support prototype, not for clinical use."
+  "notes": "Synthetic biplanar X-ray (AP + Lateral) demo bundle. Decision-support prototype, not for clinical use.",
+  "measurements": {
+    "head_diameter_mm": 45.98,
+    "neck_shaft_angle_deg": 127.97,
+    "canal_width_mm": 12.17,
+    "cortical_outer_diameter_mm": 23.13,
+    "sphere_fit_rmse_mm": 0.13,
+    "head_center": [
+      18.342,
+      3.804,
+      127.238
+    ],
+    "shaft_axis_start": [
+      -15.135,
+      -3.848,
+      -0.352
+    ],
+    "shaft_axis_end": [
+      -22.639,
+      -3.63,
+      106.267
+    ],
+    "neck_junction": [
+      -21.867,
+      -3.653,
+      95.297
+    ],
+    "quality": {
+      "vertex_count": 6456,
+      "face_count": 12904,
+      "components_found": 2,
+      "unit_scaled_from_meters": false,
+      "is_watertight": true,
+      "sha256": "4357c2d9dcd0d418ca2225dd3cd7a9c393114fa6b2e0f76615bc0477f5971cae"
+    },
+    "label": "approximate, demo-grade",
+    "canal_measured_directly": true,
+    "neck_shaft_angle_confidence": "measured",
+    "nsa_shaft_length_mm": 75.0
+  }
 }

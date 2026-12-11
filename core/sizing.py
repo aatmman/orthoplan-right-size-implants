@@ -1,4 +1,8 @@
-"""Implant sizing engine mapping approximate bone measurements to a synthetic 30-size catalog."""
+"""Implant sizing engine: maps approximate bone measurements to the implant catalog.
+
+Default catalog: Orthovasive SIGNATURE uncemented stem, 9 real sizes (0-8). A legacy synthetic
+30-size catalog is kept in data/legacy/ for the tests.
+"""
 
 from __future__ import annotations
 
@@ -40,7 +44,7 @@ class SizePrediction:
 
 
 def load_catalog(csv_path: str | Path) -> pd.DataFrame:
-    """Load and validate the synthetic 30-size implant catalog CSV."""
+    """Load and validate an implant catalog CSV."""
     path = Path(csv_path)
     if not path.exists():
         raise FileNotFoundError(f"Implant catalog CSV not found: {path}")
@@ -67,7 +71,13 @@ def predict_implant_size(
 
     # Feature tolerances (denominator scales) & clinical matching weights
     tolerances = np.array([2.0, 4.0, 1.2], dtype=np.float64)
-    weights = np.array([0.35, 0.25, 0.40], dtype=np.float64)
+    # Neck-shaft angle weight is 0 until its measurement is validated: on 48 CT femurs the shaft-axis
+    # estimate it depends on is unreliable for 128 mm proximal windows. Head and canal keep their 0.35:0.40 ratio.
+    weights = np.array([0.4667, 0.0, 0.5333], dtype=np.float64)
+    # Real catalogs with modular heads (e.g. SIGNATURE: 28/32/36 mm heads fit every stem): the femoral
+    # head size does not pick the stem, so the stem is matched on canal width alone.
+    if "head_modular" in catalog_df.columns and bool(catalog_df["head_modular"].astype(str).str.lower().isin(["true", "1"]).all()):
+        weights = np.array([0.0, 0.0, 1.0], dtype=np.float64)
 
     patient_vec = np.array(
         [
@@ -129,6 +139,12 @@ def predict_implant_size(
             "distal_width_mm": float(best_row["distal_width_mm"]) if "distal_width_mm" in best_row else 9.5,
             "offset_mm": float(best_row["offset_mm"]) if "offset_mm" in best_row else 40.0,
             "unit_cost_usd": float(best_row["unit_cost_usd"]),
+            "head_modular": bool(str(best_row.get("head_modular", False)).lower() in ("true", "1")),
         },
-        is_synthetic=True,
+        is_synthetic=bool(catalog_df["is_synthetic"].astype(str).str.lower().isin(["true", "1"]).all()),
+        synthetic_notice=(
+            "SYNTHETIC CATALOG - DEMO ONLY"
+            if bool(catalog_df["is_synthetic"].astype(str).str.lower().isin(["true", "1"]).all())
+            else "Orthovasive SIGNATURE sizes; stem widths and price are estimates"
+        ),
     )

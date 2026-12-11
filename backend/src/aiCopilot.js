@@ -66,7 +66,7 @@ function buildDeterministicFallback(userMessage, contextSnapshot, requestedModel
     lines.push("**3D Pre-Op Simulation Assessment (approximate, demo-grade):**");
     if (sim.size_id) {
       lines.push(
-        `- Active Implant: **Size ${String(sim.size_id).padStart(2, "0")}** | Status: **${sim.status}** | Canal Fill: **${sim.canal_fill_pct}%**`
+        `- Active Implant: **Size ${Number(sim.size_id) - 1}** | Status: **${sim.status}** | Canal Fill: **${sim.canal_fill_pct}%**`
       );
       lines.push(
         `- Cortical Margin: Outer wall **${sim.min_outer_wall_mm} mm**, Est. Endosteal clearance **${sim.min_endosteal_clearance_mm} mm**`
@@ -76,11 +76,11 @@ function buildDeterministicFallback(userMessage, contextSnapshot, requestedModel
       );
       if (sim.status === "CORTICAL_BREACH_RISK") {
         lines.push(
-          `- **Actionable Adjustment:** Cortical breach risk detected. Try reducing implant by **1 size** (e.g. Size ${Math.max(1, Number(sim.size_id) - 1)}), dialing **Varus/Valgus** closer to \`0°\`, or reducing seating depth.`
+          `- **Actionable Adjustment:** Cortical breach risk detected. Try reducing implant by **1 size** (e.g. Size ${Math.max(0, Number(sim.size_id) - 2)}), dialing **Varus/Valgus** closer to \`0°\`, or reducing seating depth.`
         );
       } else if (sim.status === "UNDERSIZED_LOOSE") {
         lines.push(
-          `- **Actionable Adjustment:** Canal fill is below 72%. Test **Size ${Math.min(30, Number(sim.size_id) + 1)}** to verify press-fit stability without cortical breach.`
+          `- **Actionable Adjustment:** Canal fill is below 72%. Test **Size ${Math.min(8, Number(sim.size_id))}** to verify press-fit stability without cortical breach.`
         );
       } else {
         lines.push(
@@ -89,7 +89,7 @@ function buildDeterministicFallback(userMessage, contextSnapshot, requestedModel
       }
     } else if (m.head_diameter_mm) {
       lines.push(
-        `- Patient Geometry: Head Ø **${m.head_diameter_mm} mm**, NSA **${m.neck_shaft_angle_deg}°**, Canal **${m.canal_width_mm} mm**.`
+        `- Patient Geometry: Head Ø **${m.head_diameter_mm} mm**, NSA **${m.neck_shaft_angle_confidence === "measured" ? m.neck_shaft_angle_deg + "° (reference only)" : "not reliably measurable"}**, Canal **${m.canal_width_mm} mm**.`
       );
       if (pred.predicted_label) {
         lines.push(

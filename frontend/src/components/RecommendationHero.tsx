@@ -2,6 +2,7 @@ import React from "react";
 import { CheckCircle2 } from "lucide-react";
 import { Badge, Card } from "./ui";
 import type { CatalogItem, FemurMeasurements, SizePrediction } from "../types";
+import { sizeNo } from "../utils/sizes";
 
 interface Props {
   measurements: FemurMeasurements;
@@ -28,21 +29,12 @@ export const RecommendationHero: React.FC<Props> = ({
   const nsaDelta = measurements.neck_shaft_angle_deg - match.neck_shaft_angle_deg;
   const canalDelta = measurements.canal_width_mm - match.canal_width_mm;
 
-  const whyText = `Based on the patient's measured femoral head diameter (${measurements.head_diameter_mm.toFixed(
-    1
-  )} mm, Δ ${headDelta >= 0 ? "+" : ""}${headDelta.toFixed(
-    1
-  )} mm), neck-shaft angle (${measurements.neck_shaft_angle_deg.toFixed(
-    1
-  )}°, Δ ${nsaDelta >= 0 ? "+" : ""}${nsaDelta.toFixed(
-    1
-  )}°), and endosteal canal width (${measurements.canal_width_mm.toFixed(
-    1
-  )} mm, Δ ${canalDelta >= 0 ? "+" : ""}${canalDelta.toFixed(
-    1
-  )} mm), ${prediction.predicted_label} provides the closest anatomical match with a ${score.toFixed(
-    1
-  )}% fit score.`;
+  const sign = (v: number) => (v >= 0 ? "+" : "");
+  const headModular = match.head_modular === true;
+  const matchedOn = headModular
+    ? `Matched on endosteal canal width`
+    : `Matched on femoral head diameter (${measurements.head_diameter_mm.toFixed(1)} mm, Δ ${sign(headDelta)}${headDelta.toFixed(1)} mm) and endosteal canal width`;
+  const whyText = `${matchedOn} (${measurements.canal_width_mm.toFixed(1)} mm, Δ ${sign(canalDelta)}${canalDelta.toFixed(1)} mm): ${prediction.predicted_label} is the closest catalog match (${score.toFixed(1)}% fit score). ${headModular ? `The femoral head is a separate part (28 / 32 / 36 mm) that fits every SIGNATURE stem, so the patient's ${measurements.head_diameter_mm.toFixed(1)} mm head guides the cup and head choice, not the stem size. ` : ""}${measurements.neck_shaft_angle_confidence === "measured" ? `The neck-shaft angle (${measurements.neck_shaft_angle_deg.toFixed(0)}°, Δ ${sign(nsaDelta)}${nsaDelta.toFixed(0)}° from this stem) informs neck offset choice but does not change the stem size.` : "The neck-shaft angle could not be measured reliably on this mesh, so it is not used."}`;
 
   const bracketSizes = [...prediction.margin_sizes].sort((a, b) => a - b);
 
@@ -127,7 +119,7 @@ export const RecommendationHero: React.FC<Props> = ({
                 >
                   <div className="flex w-full items-center justify-between gap-1">
                     <span className="font-mono text-sm font-bold text-ink">
-                      S{String(sid).padStart(2, "0")}
+                      S{sizeNo(sid)}
                     </span>
                     {isIdeal && <CheckCircle2 className="h-4 w-4 text-accent" />}
                   </div>

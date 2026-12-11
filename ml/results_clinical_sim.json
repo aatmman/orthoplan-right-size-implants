@@ -1,0 +1,36 @@
+{
+ "drr": {
+  "n": 40,
+  "dice": 92.18,
+  "dice_median": 93.08
+ },
+ "raw": {
+  "n": 80,
+  "dice": 41.7,
+  "dice_median": 38.58
+ },
+ "bgsub40": {
+  "n": 80,
+  "dice": 80.75,
+  "dice_median": 82.41
+ },
+ "translator": {
+  "n": 80,
+  "dice": 91.19,
+  "dice_median": 93.09
+ },
+ "drr+ensemble": {
+  "n": 40,
+  "dice": 92.94,
+  "dice_median": 93.97,
+  "hd95_mm": 3.2,
+  "asd_mm": 1.14
+ },
+ "translator+ensemble": {
+  "n": 80,
+  "dice": 92.23,
+  "dice_median": 93.71,
+  "hd95_mm": 3.45,
+  "asd_mm": 1.25
+ }
+}

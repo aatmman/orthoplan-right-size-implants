@@ -1,0 +1,69 @@
+{
+ "selected": [
+  "TwoDPermuteConcat__dice=0.94",
+  "TwoDPermuteConcatModel__acc=0.94",
+  "UNet__dice=0.93",
+  "AttentionUnet__dice=0.94"
+ ],
+ "eval": {
+  "TwoDPermuteConcat__dice=0.94": {
+   "dice": 0.9249899507183544,
+   "hd95": 3.467187700774693,
+   "asd": 1.2100679572930546
+  },
+  "TwoDPermuteConcatModel__acc=0.94": {
+   "dice": 0.922046303234513,
+   "hd95": 5.318790899115816,
+   "asd": 1.3330268285666136
+  },
+  "UNet__dice=0.93": {
+   "dice": 0.9165896611202051,
+   "hd95": 3.5938613383737845,
+   "asd": 1.3157444719297855
+  },
+  "AttentionUnet__acc=0.94": {
+   "dice": 0.917865239152942,
+   "hd95": 3.698775157530801,
+   "asd": 1.292663863308744
+  },
+  "AttentionUnet__dice=0.94": {
+   "dice": 0.9217834005973934,
+   "hd95": 3.5516767954177006,
+   "asd": 1.2559245358976185
+  },
+  "SwinUNETR__dice=0.94": {
+   "dice": 0.9193058712722125,
+   "hd95": 3.766078231396431,
+   "asd": 1.2850219484406549
+  },
+  "ENSEMBLE(top-calib)": {
+   "dice": 0.9294645745604425,
+   "hd95": 3.191441759891019,
+   "asd": 1.1406944502809218
+  },
+  "ENSEMBLE(top-calib)+LCC+fill": {
+   "dice": 0.9294645745604425,
+   "hd95": 3.191441759891019,
+   "asd": 1.1406944502809218
+  },
+  "ENSEMBLE(all-top4-by-calib)": {
+   "dice": 0.9286656780326366,
+   "hd95": 3.1830865108276956,
+   "asd": 1.1467228091467376
+  }
+ },
+ "calib_single": {
+  "AttentionUnet__acc=0.94": 0.9316146415210461,
+  "AttentionUnet__dice=0.94": 0.9312594361647839,
+  "MultiScale2DPermuteConcat__acc=0.93": 0.9241541326081559,
+  "MultiScale2DPermuteConcat__dice=0.93": 0.9154310956239171,
+  "OneDConcatModel__acc=0.90": 0.8893544086259689,
+  "OneDConcat__dice=0.90": 0.8977217774154703,
+  "SwinUNETR__dice=0.94": 0.9294290159264762,
+  "TwoDPermuteConcatModel__acc=0.94": 0.9345131834068021,
+  "TwoDPermuteConcat__dice=0.94": 0.9365170934443829,
+  "UNETR__dice=0.92": 0.9178729412101054,
+  "UNet__acc=0.93": 0.9290057140822601,
+  "UNet__dice=0.93": 0.9344056472788927
+ }
+}
