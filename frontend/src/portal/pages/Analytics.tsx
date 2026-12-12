@@ -81,21 +81,7 @@ export function SettingsPage() {
     <>
       <PageHeader title="Account settings" />
       <div className="grid max-w-3xl gap-6">
-        <Panel title="Profile">
-          <dl className="grid gap-4 text-sm sm:grid-cols-2">
-            {[
-              ["Name", user!.name],
-              ["Email", user!.email],
-              ["Organisation", user!.org_name],
-              ["Role", user!.title || user!.role],
-            ].map(([k, v]) => (
-              <div key={k}>
-                <dt className="text-xs text-ink-secondary">{k}</dt>
-                <dd className="mt-0.5 text-ink">{v}</dd>
-              </div>
-            ))}
-          </dl>
-        </Panel>
+        <ProfilePanel />
         <Panel title="Change password">
           <form onSubmit={save} className="grid max-w-sm gap-4">
             <Field label="Current password">
@@ -115,5 +101,55 @@ export function SettingsPage() {
         </Panel>
       </div>
     </>
+  );
+}
+
+function ProfilePanel() {
+  const { user, api, setUser } = useSession();
+  const [name, setName] = useState(user!.name);
+  const [title, setTitle] = useState(user!.title || "");
+  const [msg, setMsg] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const dirty = name !== user!.name || title !== (user!.title || "");
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setErr(null);
+    setMsg(null);
+    try {
+      const r = await api<{ user: any }>("/auth/me", { name, title }, "PATCH");
+      setUser(r.user);
+      setMsg("Profile saved.");
+    } catch (e2) {
+      setErr((e2 as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Panel title="Profile">
+      <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
+        <Field label="Name">
+          <input className="input" value={name} onChange={(e) => setName(e.target.value)} required />
+        </Field>
+        <Field label="Job title">
+          <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Consultant Orthopaedic Surgeon" />
+        </Field>
+        <Field label="Email" hint="Ask your admin to change the sign-in email.">
+          <input className="input bg-subtle" value={user!.email} disabled />
+        </Field>
+        <Field label="Organisation">
+          <input className="input bg-subtle" value={user!.org_name} disabled />
+        </Field>
+        <div className="flex items-center gap-3 sm:col-span-2">
+          <button className="btn btn-primary btn-sm" type="submit" disabled={!dirty || busy}>
+            Save profile
+          </button>
+          {msg && <span className="text-sm text-success">{msg}</span>}
+          {err && <span className="text-sm text-danger">{err}</span>}
+        </div>
+      </form>
+    </Panel>
   );
 }

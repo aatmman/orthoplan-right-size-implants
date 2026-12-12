@@ -1,0 +1,17 @@
+.git
+.env
+**/.env
+.venv
+.venv-ml
+**/node_modules
+frontend
+ml
+notebooks
+experiment_log_dir
+dist
+docs
+tests
+data/*.db*
+data/.jwt_secret
+**/__pycache__
+.claude

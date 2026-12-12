@@ -26,7 +26,9 @@ import {
 } from "./db.js";
 import { isApiKeyConfigured, MODEL_CATALOG, runSurgicalCopilot } from "./aiCopilot.js";
 import { platformRouter } from "./platformRoutes.js";
-import { seedIfEmpty } from "./platformDb.js";
+import { seedIfEmpty, db as platformDb } from "./platformDb.js";
+import { db as trackingDb } from "./db.js";
+import { registerForBackup, scheduleBackup, backupEnabled } from "./cloudBackup.js";
 
 const PORT = Number(process.env.PORT || 4000);
 const GEOMETRY_URL = process.env.GEOMETRY_URL || "http://127.0.0.1:8001";
@@ -36,7 +38,15 @@ const FRONTEND_DIST = path.resolve(process.cwd(), "..", "frontend", "dist");
 const app = express();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024 } });
 
-app.use(cors());
+// CORS: allow the deployed frontend (FRONTEND_ORIGIN, comma-separated) or anything when unset (local dev)
+const ORIGINS = (process.env.FRONTEND_ORIGIN || "").split(",").map((s) => s.trim()).filter(Boolean);
+app.use(cors(ORIGINS.length ? { origin: ORIGINS } : undefined));
+registerForBackup("platform.db", platformDb);
+registerForBackup("tracking.db", trackingDb);
+app.use((req, res, next) => {
+  if (backupEnabled && req.method !== "GET") res.on("finish", () => res.statusCode < 400 && scheduleBackup());
+  next();
+});
 app.use(express.json({ limit: "25mb" }));
 
 if (seedIfEmpty()) console.log("Platform database seeded with synthetic demo organisations and kits.");

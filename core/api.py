@@ -91,6 +91,8 @@ def list_cases() -> dict[str, Any]:
     for jpath in sorted(PRECOMPUTED_DIR.glob("*.json")):
         meta = json.loads(jpath.read_text(encoding="utf-8"))
         cid = meta.get("case_id", jpath.stem)
+        if meta.get("anatomy") in ("pelvis", "knee"):
+            continue  # femur-stem workstation cases only; pelvis/knee are served as files to their own planners
         if (PRECOMPUTED_DIR / f"{cid}.stl").exists():
             meta["has_ap_preview"] = (PRECOMPUTED_DIR / "sample_xray_ap.png").exists() and meta.get("modality") == "biplanar_xray"
             cases.append(meta)

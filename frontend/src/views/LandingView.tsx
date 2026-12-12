@@ -1,9 +1,17 @@
-import React, { Suspense, lazy, useState } from "react";
+import React, { Suspense, lazy, useEffect, useRef, useState } from "react";
 import {
   Activity,
   ArrowRight,
   ArrowUpRight,
+  Bone,
   Bot,
+  Building2,
+  ClipboardList,
+  Factory,
+  MapPinned,
+  Stethoscope,
+  Truck,
+  Wand2,
   Box,
   CheckCircle2,
   Cpu,
@@ -71,6 +79,43 @@ export const LandingView: React.FC<Props> = ({
 
   const hasLiveCase = Boolean(mesh && measurements && prediction);
 
+  // ---- Scroll reveal + progress bar (no re-renders: classes and styles set directly) ----
+  const rootRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const els = Array.from(root.querySelectorAll<HTMLElement>("[data-reveal]"));
+    const io = new IntersectionObserver(
+      (entries) =>
+        entries.forEach((e) => {
+          if (e.isIntersecting) {
+            const el = e.target as HTMLElement;
+            el.classList.add("is-in");
+            io.unobserve(el);
+            // Hand control back to the element's own hover styles once the reveal has finished.
+            const delay = parseInt(el.style.getPropertyValue("--rd") || "0", 10) || 0;
+            window.setTimeout(() => {
+              el.removeAttribute("data-reveal");
+              el.classList.remove("is-in");
+            }, delay + 900);
+          }
+        }),
+      { threshold: 0.01, rootMargin: "0px 0px -6% 0px" }
+    );
+    els.forEach((el) => io.observe(el));
+    const onScroll = (ev: Event) => {
+      const t = ev.target instanceof HTMLElement ? ev.target : document.documentElement;
+      const max = t.scrollHeight - t.clientHeight;
+      if (barRef.current && max > 0 && t.contains(root)) barRef.current.style.transform = `scaleX(${Math.min(1, t.scrollTop / max)})`;
+    };
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return () => {
+      io.disconnect();
+      document.removeEventListener("scroll", onScroll, { capture: true } as EventListenerOptions);
+    };
+  }, []);
+
   // ---- Workstation showcase derived data (real repo values only) ----
   const bracketSizes = prediction
     ? Array.from(new Set([prediction.predicted_size_id, ...prediction.margin_sizes])).sort((a, b) => a - b)
@@ -105,7 +150,8 @@ export const LandingView: React.FC<Props> = ({
     showCurve && prediction ? catalog.findIndex((c) => c.size_id === prediction.predicted_size_id) : -1;
 
   return (
-    <div className="text-primary">
+    <div ref={rootRef} className="text-primary">
+      <div ref={barRef} aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-[70] h-[3px] origin-left bg-[#1E40AF]" style={{ transform: "scaleX(0)" }} />
       {/* ============================================================
           1. SPLIT HERO — precision right-sizing pitch + 3D showcase
           ============================================================ */}
@@ -113,49 +159,37 @@ export const LandingView: React.FC<Props> = ({
         <div className="mx-auto grid max-w-[1360px] items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.06fr)] lg:gap-14">
           {/* Left: headline, value prop, credibility badge, CTA */}
           <div className="animate-slide-up">
-            {/* Credibility / workflow badge */}
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-              <div className="flex items-center gap-3">
-                <div className="flex -space-x-2.5">
-                  {[
-                    "https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=professional%20studio%20headshot%20of%20a%20female%20orthopedic%20surgeon%20in%20a%20white%20lab%20coat%2C%20neutral%20light%20gray%20background%2C%20soft%20studio%20lighting%2C%20realistic%20photograph&image_size=square",
-                    "https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=professional%20studio%20headshot%20of%20a%20male%20orthopedic%20surgeon%20in%20scrubs%2C%20neutral%20light%20gray%20background%2C%20soft%20studio%20lighting%2C%20realistic%20photograph&image_size=square",
-                    "https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=professional%20studio%20headshot%20of%20a%20female%20clinical%20researcher%20in%20a%20white%20coat%2C%20neutral%20light%20gray%20background%2C%20soft%20studio%20lighting%2C%20realistic%20photograph&image_size=square",
-                  ].map((src, i) => (
-                    <img
-                      key={i}
-                      src={src}
-                      alt=""
-                      loading="lazy"
-                      className="h-10 w-10 rounded-full border-2 border-white object-cover shadow-sm"
-                    />
-                  ))}
-                </div>
-                <div className="leading-tight">
-                  <div className="font-display text-lg font-semibold tracking-[-0.02em] text-ink">+2,400</div>
-                  <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">
-                    pre-op plans
-                  </div>
-                </div>
-              </div>
-              <span className="hidden h-8 w-px bg-line-strong sm:block" />
+            {/* Coverage badge */}
+            <div className="flex flex-wrap items-center gap-2.5">
+              {[
+                { icon: Bone, label: "Femur" },
+                { icon: Layers, label: "Pelvis" },
+                { icon: Activity, label: "Knee" },
+              ].map(({ icon: Icon, label }) => (
+                <span key={label} className="inline-flex items-center gap-1.5 rounded-full border border-[#D9E3F7] bg-white px-3 py-1.5 text-xs font-semibold text-[#1E40AF] shadow-sm">
+                  <Icon className="h-3.5 w-3.5" />
+                  {label}
+                </span>
+              ))}
+              <span className="hidden h-6 w-px bg-line-strong sm:block" />
               <span className="inline-flex items-center gap-2 rounded-full border border-border-default bg-white px-3.5 py-1.5 text-xs font-semibold text-secondary shadow-sm">
                 <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-                Imaging → 3D Plan → Verified Kit
+                History → X-rays → 3D plan → Right-size kit
               </span>
             </div>
 
             {/* Headline — two-weight contrast (bolder lead + softer follow-up) */}
             <h1 className="mt-7 font-display text-[2.6rem] font-semibold leading-[1.03] tracking-[-0.035em] text-ink sm:text-5xl lg:text-[3.9rem]">
-              Right-size every femoral stem
+              Right-size every hip &amp; knee implant
               <br />
               <span className="font-light text-ink-secondary">before the first incision.</span>
             </h1>
 
             <p className="mt-6 max-w-xl text-base leading-relaxed text-ink-secondary sm:text-lg">
-              OrthoPlan reconstructs 3D proximal femur anatomy from biplanar X-rays or CT/MRI, simulates cortical
-              clearance in real time, and shrinks a full hospital tray into a verified
-              <strong className="font-semibold text-ink"> ±1 sterile surgical kit</strong>.
+              OrthoPlan turns a front and a side X-ray into a 3D femur, pelvis or knee, sizes real Orthovasive implants
+              against it, writes the step-by-step surgery plan with an AI assistant surgeon, and replaces a 15–30 size tray
+              with a <strong className="font-semibold text-ink">±1 right-size kit</strong> that is tracked from warehouse to
+              patient.
             </p>
 
             {/* CTAs */}
@@ -179,9 +213,9 @@ export const LandingView: React.FC<Props> = ({
             {/* Trust chips */}
             <div className="mt-10 grid grid-cols-1 gap-3 sm:grid-cols-3">
               {[
-                { icon: ScanLine, label: "Biplanar AP+Lat & CT" },
-                { icon: ShieldCheck, label: "Cortical Breach Guard" },
-                { icon: Cpu, label: "100% Offline Edge Ready" },
+                { icon: ScanLine, label: "2 X-rays → 3D" },
+                { icon: PackageCheck, label: "Orthovasive sizes" },
+                { icon: ShieldCheck, label: "AI with guardrails" },
               ].map((item) => {
                 const Icon = item.icon;
                 return (
@@ -198,7 +232,7 @@ export const LandingView: React.FC<Props> = ({
           </div>
 
           {/* Right: 3D implant showcase + floating insight callouts */}
-          <div className="animate-slide-up stagger-2 relative">
+          <div className="animate-slide-up stagger-2 relative" data-reveal="scale">
             <div className="relative overflow-hidden rounded-[26px] border border-white/70 bg-[#0B0F17] shadow-[0_45px_90px_-45px_rgba(20,48,100,0.7)]">
               {/* Viewport header */}
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3 text-sm">
@@ -372,7 +406,7 @@ export const LandingView: React.FC<Props> = ({
           ============================================================ */}
       <section id="workflow" className="px-4 py-16 sm:px-8 sm:py-20 lg:px-14">
         <div className="mx-auto max-w-[1360px]">
-          <div className="mb-10 max-w-2xl">
+          <div className="mb-10 max-w-2xl" data-reveal>
             <span className="eyebrow">End-to-end right-sizing</span>
             <h2 className="mt-3 font-display text-3xl font-semibold leading-[1.08] tracking-[-0.032em] text-ink sm:text-4xl">
               Four connected capabilities,
@@ -380,13 +414,14 @@ export const LandingView: React.FC<Props> = ({
               <span className="font-light text-ink-secondary">one continuous surgical plan.</span>
             </h2>
             <p className="mt-3 text-base leading-relaxed text-ink-secondary">
-              Move seamlessly from patient imaging to 3D stem placement, catalog morphometry, and hospital kit logistics.
+              From the patient's history to the implant in theatre: one plan for hip and knee, shared by the surgeon,
+              the hospital, the distributor and the manufacturer.
             </p>
           </div>
 
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {/* Card 1 — deep dark: femur / canal measurement */}
-            <button type="button" onClick={() => onStartWorkflow("case")} className="cap-card cap-card-dark group text-left">
+            <button type="button" onClick={() => onStartWorkflow("case")} className="cap-card cap-card-dark group text-left" data-reveal style={{ "--rd": "0ms" } as React.CSSProperties}>
               <div className="flex items-center justify-between">
                 <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/10 text-teal-300">
                   <ScanLine className="h-5 w-5" />
@@ -394,10 +429,11 @@ export const LandingView: React.FC<Props> = ({
                 <span className="font-mono text-sm font-bold text-[#9db0c9]">01</span>
               </div>
               <h3 className="mt-6 font-display text-xl font-semibold tracking-[-0.02em] text-white">
-                Femur &amp; canal measurement
+                Femur, pelvis &amp; knee in 3D
               </h3>
               <p className="cap-muted mt-2.5 text-sm leading-relaxed">
-                Auto-extracts head Ø, neck-shaft angle, and intramedullary canal width from biplanar X-ray, CT, or .stl.
+                Deep-learning models rebuild the bone from a front and a side X-ray, then measure head size, canal width
+                and knee bone sizes.
               </p>
               <div className="mt-5 inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 font-mono text-sm text-teal-300">
                 <span className="tabular-nums">
@@ -415,6 +451,8 @@ export const LandingView: React.FC<Props> = ({
               type="button"
               onClick={() => onStartWorkflow("sizing")}
               className="cap-card cap-card-ink group text-left"
+              data-reveal
+              style={{ "--rd": "90ms" } as React.CSSProperties}
             >
               <div className="flex items-center justify-between">
                 <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/10 text-primary-soft">
@@ -423,10 +461,11 @@ export const LandingView: React.FC<Props> = ({
                 <span className="font-mono text-sm font-bold text-[#9db0c9]">02</span>
               </div>
               <h3 className="mt-6 font-display text-xl font-semibold tracking-[-0.02em] text-white">
-                Weighted size prediction
+                Real implant sizes
               </h3>
               <p className="cap-muted mt-2.5 text-sm leading-relaxed">
-                Toleration-weighted nearest-neighbour match against Orthovasive's 9-size SIGNATURE stem range, returning a ±1 safety bracket.
+                Matched to Orthovasive's own ranges: SIGNATURE stems 0–8, acetabular cups, and OURO knee femurs A–H with
+                tibial trays 1–7, each with a ±1 bracket.
               </p>
               <div className="mt-5 inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 font-mono text-sm text-primary-soft">
                 <span className="tabular-nums">
@@ -444,6 +483,8 @@ export const LandingView: React.FC<Props> = ({
               type="button"
               onClick={() => onStartWorkflow("simulator")}
               className="cap-card cap-card-soft group text-left"
+              data-reveal
+              style={{ "--rd": "180ms" } as React.CSSProperties}
             >
               <div className="flex items-center justify-between">
                 <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-white text-primary shadow-sm">
@@ -452,10 +493,11 @@ export const LandingView: React.FC<Props> = ({
                 <span className="font-mono text-sm font-bold text-[#4a6b8a]">03</span>
               </div>
               <h3 className="mt-6 font-display text-xl font-semibold tracking-[-0.02em] text-ink">
-                3D press-fit simulation
+                3D templating &amp; auto-align
               </h3>
               <p className="cap-muted mt-2.5 text-sm leading-relaxed">
-                Real-time bone–stem contact, canal fill %, endosteal clearance, and cortical breach guard on every tilt.
+                Place stem, cup or knee parts in 3D, choose type and material, and let one click align them by standard
+                surgical rules.
               </p>
               <div className="mt-5 inline-flex items-center gap-2 rounded-lg border border-[#cfe6f3] bg-white/70 px-2.5 py-1.5 font-mono text-sm text-primary">
                 <span className="tabular-nums">
@@ -469,7 +511,7 @@ export const LandingView: React.FC<Props> = ({
             </button>
 
             {/* Card 4 — clean light: hospital kit optimization */}
-            <button type="button" onClick={() => onStartWorkflow("kits")} className="cap-card group text-left">
+            <button type="button" onClick={() => onStartWorkflow("kits")} className="cap-card group text-left" data-reveal style={{ "--rd": "270ms" } as React.CSSProperties}>
               <div className="flex items-center justify-between">
                 <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-accent-soft text-accent">
                   <PackageCheck className="h-5 w-5" />
@@ -477,14 +519,15 @@ export const LandingView: React.FC<Props> = ({
                 <span className="font-mono text-sm font-bold text-ink-muted">04</span>
               </div>
               <h3 className="mt-6 font-display text-xl font-semibold tracking-[-0.02em] text-ink">
-                Hospital kit optimization
+                Right-size kits &amp; tracking
               </h3>
               <p className="cap-muted mt-2.5 text-sm leading-relaxed">
-                Shrinks the full tray to a verified demand-covering kit, with QR manifests and OR traceability.
+                The surgeon requests a small kit; the distributor packs it; every unit is scanned in, used or returned, and
+                billed only if implanted.
               </p>
               <div className="mt-5 inline-flex items-center gap-2 rounded-lg border border-accent-border bg-accent-soft px-2.5 py-1.5 font-mono text-sm text-accent">
                 <span className="tabular-nums">
-                  {kitRec ? `${kitRec.sizes_shipped_before} → ${kitRec.sizes_shipped_after} sizes` : "30 → 8 sizes"}
+                  {kitRec ? `${kitRec.sizes_shipped_before} → ${kitRec.sizes_shipped_after} sizes` : "9-size tray"}
                 </span>
               </div>
               <span className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
@@ -501,20 +544,20 @@ export const LandingView: React.FC<Props> = ({
           ============================================================ */}
       <section className="px-4 pb-4 sm:px-8 lg:px-14">
         <div className="mx-auto max-w-[1360px]">
-          <div className="mb-10 max-w-2xl">
+          <div className="mb-10 max-w-2xl" data-reveal>
             <span className="eyebrow">Clinical workstation</span>
             <h2 className="mt-3 font-display text-3xl font-semibold leading-[1.08] tracking-[-0.032em] text-ink sm:text-4xl">
               A planning console,
               <br />
-              <span className="font-light text-ink-secondary">built around the femur.</span>
+              <span className="font-light text-ink-secondary">built around the patient's bone.</span>
             </h2>
             <p className="mt-3 text-base leading-relaxed text-ink-secondary">
-              3D press-fit simulation and the sizing matrix live on a single screen. Every figure below is computed from
-              the loaded case — never hard-coded.
+              The femoral stem fit study below runs live on the demo case: canal fill, clearance and the size match on
+              one screen. Every figure is computed from the loaded case, never typed in.
             </p>
           </div>
 
-          <div className="mx-auto max-w-[1180px] rounded-[34px] border border-[#141c2c] bg-[#0a0d14] p-2.5 shadow-[0_60px_120px_-50px_rgba(10,13,20,0.75)] sm:p-3">
+          <div data-reveal="scale" className="mx-auto max-w-[1180px] rounded-[34px] border border-[#141c2c] bg-[#0a0d14] p-2.5 shadow-[0_60px_120px_-50px_rgba(10,13,20,0.75)] sm:p-3">
             <div className="overflow-hidden rounded-[26px] bg-[#f4f6f9]">
               {/* Screen top bar */}
               <div className="flex flex-wrap items-center gap-3 border-b border-line bg-white/85 px-4 py-3">
@@ -815,7 +858,7 @@ export const LandingView: React.FC<Props> = ({
             {[
               {
                 icon: PackageCheck,
-                value: kitRec ? `${kitRec.sizes_shipped_before} → ${kitRec.sizes_shipped_after}` : "30 → 8",
+                value: kitRec ? `${kitRec.sizes_shipped_before} → ${kitRec.sizes_shipped_after}` : "—",
                 live: Boolean(kitRec),
                 label: "Sizes shipped per case",
                 sub: "Covers ≥95% demand + ±1 safety margin",
@@ -823,7 +866,7 @@ export const LandingView: React.FC<Props> = ({
               },
               {
                 icon: TrendingDown,
-                value: kitRec ? `-${kitRec.size_reduction_pct}%` : "-73.3%",
+                value: kitRec ? `-${kitRec.size_reduction_pct}%` : "—",
                 live: Boolean(kitRec),
                 label: "Sterile tray footprint",
                 sub: "Fewer unused implants re-sterilised",
@@ -831,24 +874,24 @@ export const LandingView: React.FC<Props> = ({
               },
               {
                 icon: ShieldCheck,
-                value: "≥ 0.8 mm",
+                value: "3",
                 live: true,
-                label: "Endosteal clearance check",
-                sub: "Real-time cortical breach warning",
+                label: "Areas rebuilt in 3D",
+                sub: "Femur, pelvis and knee, from two X-rays",
                 badgeBg: "bg-success-soft text-success border-success-border",
               },
               {
                 icon: Activity,
-                value: "4 Stages",
+                value: "5 steps",
                 live: true,
-                label: "Imaging to OR tray QR",
-                sub: "Printable one-page pre-op summary",
+                label: "History to theatre",
+                sub: "History · AI review · X-rays · 3D plan · surgery plan & kit",
                 badgeBg: "bg-subtle text-secondary border-border-default",
               },
-            ].map((stat) => {
+            ].map((stat, i) => {
               const Icon = stat.icon;
               return (
-                <div key={stat.label} className="card p-6">
+                <div key={stat.label} className="card p-6 transition-shadow hover:shadow-[0_18px_40px_-24px_rgba(30,64,175,0.45)]" data-reveal style={{ "--rd": `${i * 80}ms` } as React.CSSProperties}>
                   <div className="flex items-center justify-between">
                     <div className={`flex h-11 w-11 items-center justify-center rounded-xl border ${stat.badgeBg}`}>
                       <Icon className="h-5 w-5" />
@@ -875,20 +918,20 @@ export const LandingView: React.FC<Props> = ({
           4. PROBLEM VS SOLUTION
           ============================================================ */}
       <section id="problem" className="section mx-auto max-w-[1360px] px-4 sm:px-8 lg:px-14">
-        <div className="mx-auto mb-12 max-w-3xl text-center">
+        <div className="mx-auto mb-12 max-w-3xl text-center" data-reveal>
           <span className="eyebrow-accent eyebrow">Clinical Challenge &amp; Solution</span>
           <h2 className="mt-4 font-display text-3xl font-semibold tracking-[-0.02em] text-ink sm:text-4xl">
-            Why 2D templating fails — and how OrthoPlan fixes it
+            Why full trays waste money — and how OrthoPlan fixes it
           </h2>
           <p className="mt-3 text-base leading-relaxed text-ink-secondary sm:text-lg">
-            Hospitals ship entire implant trays (15–30 sizes) for every hip arthroplasty because 2D X-ray overlays cannot
-            guarantee 3D canal fit.
+            Hip and knee implants reach the hospital in sets of 15–30 sizes, yet one surgery uses 2 or 3. The rest travel
+            back unused, tie up stock and go through re-sterilisation.
           </p>
         </div>
 
         <div className="grid gap-6 lg:grid-cols-2">
           {/* Traditional */}
-          <div className="card border border-danger-border bg-danger-soft/30 p-7 sm:p-8">
+          <div className="card border border-danger-border bg-danger-soft/30 p-7 sm:p-8" data-reveal="left">
             <div className="flex items-center justify-between gap-3">
               <span className="rounded-full border border-danger-border bg-danger-soft px-3 py-1 text-sm font-semibold text-danger">
                 Legacy Workflow
@@ -898,10 +941,10 @@ export const LandingView: React.FC<Props> = ({
             <h3 className="mt-5 font-display text-2xl font-bold text-ink">Traditional Pre-Op Templating</h3>
             <ul className="mt-6 space-y-4 text-base leading-relaxed text-secondary">
               {[
-                "Ships 25–30 implant sizes per surgery, leaving 90%+ unused in the OR.",
-                "Expensive autoclave re-sterilisation cycles & heavy logistics overhead.",
-                "Magnification errors in single-plane 2D X-rays lead to intraoperative surprises.",
-                "No quantitative endosteal wall clearance or cortical breach alert.",
+                "Full trays of 15–30 sizes are shipped for every case; most units come back unused.",
+                "Each round trip means transport, re-sterilisation and stock locked up in the field.",
+                "Sizing from flat 2D templates gives surprises in theatre.",
+                "Little feedback on which sizes each hospital and region really uses.",
               ].map((point) => (
                 <li key={point} className="flex items-start gap-3">
                   <XCircle className="mt-1 h-5 w-5 shrink-0 text-danger" />
@@ -912,7 +955,7 @@ export const LandingView: React.FC<Props> = ({
           </div>
 
           {/* OrthoPlan */}
-          <div className="card card-elevated border border-primary-border p-7 sm:p-8">
+          <div className="card card-elevated border border-primary-border p-7 sm:p-8" data-reveal="right">
             <div className="flex items-center justify-between gap-3">
               <span className="rounded-full bg-primary px-3 py-1 text-sm font-semibold text-white">
                 OrthoPlan 3D
@@ -922,10 +965,10 @@ export const LandingView: React.FC<Props> = ({
             <h3 className="mt-5 font-display text-2xl font-bold text-ink">Right-Sized 3D Surgical Planning</h3>
             <ul className="mt-6 space-y-4 text-base leading-relaxed text-ink">
               {[
-                "Reconstructs 3D proximal femur geometry from biplanar X-ray or CT/MRI.",
-                "Predicts optimal stem size + ±1 safety bracket, cutting tray size by 73%.",
-                "Real-time 3D press-fit simulator with varus/valgus, anteversion & clearance heatmap.",
-                "Generates sterile QR tray manifests and closed-loop OR traceability logs.",
+                "Builds the femur, pelvis or knee in 3D from a front and a side X-ray.",
+                "Picks the Orthovasive size with a ±1 bracket and ships only that small kit.",
+                "Auto-aligns implants in 3D and writes the surgery plan with this patient's numbers.",
+                "Tracks every unit by QR and feeds use back into a demand map and forecast.",
               ].map((point) => (
                 <li key={point} className="flex items-start gap-3">
                   <CheckCircle2 className="mt-1 h-5 w-5 shrink-0 text-accent" />
@@ -938,36 +981,75 @@ export const LandingView: React.FC<Props> = ({
       </section>
 
       {/* ============================================================
+          4b. FOUR PORTALS
+          ============================================================ */}
+      <section id="portals" className="px-4 pb-16 sm:px-8 sm:pb-20 lg:px-14">
+        <div className="mx-auto max-w-[1360px]">
+          <div className="mb-10 max-w-2xl" data-reveal>
+            <span className="eyebrow">One platform, four portals</span>
+            <h2 className="mt-3 font-display text-3xl font-semibold leading-[1.08] tracking-[-0.032em] text-ink sm:text-4xl">
+              Everyone in the implant chain,
+              <br />
+              <span className="font-light text-ink-secondary">working from the same plan.</span>
+            </h2>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              { icon: Stethoscope, who: "Surgeon", points: ["Patient history with AI review", "3D plan for hip or knee", "Surgery plan and kit request"] },
+              { icon: Building2, who: "Hospital OT", points: ["Kit check-in 48 h before surgery", "Record used and returned units", "Approve or dispute invoices"] },
+              { icon: Truck, who: "Distributor", points: ["Accept, pack and dispatch kits", "Stock, expiry and reprocess limits", "Demand map and reorder plan"] },
+              { icon: Factory, who: "Manufacturer", points: ["Use by size, hospital and region", "3-month forecast and build plan", "Lot trace and recall"] },
+            ].map(({ icon: Icon, who, points }, i) => (
+              <div key={who} className="card group p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_22px_44px_-26px_rgba(30,64,175,0.5)]" data-reveal style={{ "--rd": `${i * 90}ms` } as React.CSSProperties}>
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#EEF3FC] text-[#1E40AF] transition-colors group-hover:bg-[#1E40AF] group-hover:text-white">
+                  <Icon className="h-5 w-5" />
+                </span>
+                <h3 className="mt-5 font-display text-lg font-semibold tracking-[-0.02em] text-ink">{who}</h3>
+                <ul className="mt-3 space-y-2 text-sm text-secondary">
+                  {points.map((pt) => (
+                    <li key={pt} className="flex items-start gap-2">
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+                      <span>{pt}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ============================================================
           5. TECHNOLOGY BENTO
           ============================================================ */}
       <section id="technology" className="band">
         <div className="mx-auto max-w-[1360px] px-4 py-16 sm:px-8 sm:py-20 lg:px-14">
-          <div className="mb-12 max-w-3xl">
+          <div className="mb-12 max-w-3xl" data-reveal>
             <span className="eyebrow">System Architecture</span>
             <h2 className="mt-3 font-display text-3xl font-semibold tracking-[-0.02em] text-ink sm:text-4xl">
               Built for accuracy, safety, and hospital scale
             </h2>
             <p className="mt-3 text-base leading-relaxed text-ink-secondary sm:text-lg">
-              Every layer of OrthoPlan is engineered for clinical confidence — from 3D reconstruction accuracy to
-              hospital-scale logistics intelligence.
+              From the 3D models to the stock forecast, every number is labelled with where it came from, and estimates
+              are marked as estimates.
             </p>
           </div>
 
           <div className="grid gap-5 md:grid-cols-12">
-            <div className="card p-7 md:col-span-7">
+            <div className="card p-7 md:col-span-7" data-reveal>
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary-soft text-primary">
                 <ScanLine className="h-5 w-5" />
               </div>
               <h3 className="mt-5 font-display text-xl font-bold text-ink">
-                Biplanar X-Ray &amp; 3D Reconstruction Pipeline
+                Two X-rays in, 3D bone out
               </h3>
               <p className="mt-3 text-base leading-relaxed text-secondary">
-                Extracts femoral head diameter, neck-shaft angle, and intramedullary canal width automatically from
-                millimeter-scale 3D meshes — supporting both low-dose biplanar AP+Lateral radiographs and CT/MRI
-                segmentations.
+                Encoder-decoder networks (built on the open NAAMII xrayto3D benchmark) rebuild the femur, the pelvis and the
+                knee (femur, tibia, kneecap) from one front and one side X-ray. A single X-ray is never enough, so both are
+                required. Accuracy is reported on held-out test scans.
               </p>
               <div className="mt-5 flex flex-wrap gap-2">
-                {["Sphere-Fit RMSE", "Anatomical Axes", "STL Mesh Parser", "Zero Cloud Dependency"].map((tag) => (
+                {["Femur", "Pelvis", "Knee", "Watertight STL", "Head & canal measures"].map((tag) => (
                   <span
                     key={tag}
                     className="rounded-lg border border-border-default bg-white px-3 py-1.5 text-sm font-medium text-secondary"
@@ -978,39 +1060,40 @@ export const LandingView: React.FC<Props> = ({
               </div>
             </div>
 
-            <div className="card p-7 md:col-span-5">
+            <div className="card p-7 md:col-span-5" data-reveal style={{ "--rd": "90ms" } as React.CSSProperties}>
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent-soft text-accent">
-                <Flame className="h-5 w-5" />
+                <Wand2 className="h-5 w-5" />
               </div>
-              <h3 className="mt-5 font-display text-xl font-bold text-ink">Cortical Clearance Heatmap</h3>
+              <h3 className="mt-5 font-display text-xl font-bold text-ink">Auto-align by surgical rules</h3>
               <p className="mt-3 text-base leading-relaxed text-secondary">
-                Evaluates endosteal wall margin (&ge; 0.8 mm target) and canal fill percentage in real time as surgeons
-                adjust varus/valgus tilt, anteversion, and seating depth.
+                Cup angle and version, stem seating, knee cuts, rotation and slope are set from standard targets in one
+                click. Every value stays editable, and live checks warn about notching, poor canal fill or thin bone.
               </p>
             </div>
 
-            <div className="card p-7 md:col-span-5">
+            <div className="card p-7 md:col-span-5" data-reveal>
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary-soft text-primary">
-                <QrCode className="h-5 w-5" />
+                <MapPinned className="h-5 w-5" />
               </div>
-              <h3 className="mt-5 font-display text-xl font-bold text-ink">Sterile QR Tray Manifests</h3>
+              <h3 className="mt-5 font-display text-xl font-bold text-ink">QR tracking, demand map &amp; forecast</h3>
               <p className="mt-3 text-base leading-relaxed text-secondary">
-                Generates scannable QR manifests for right-sized surgical kits and logs issued, implanted, and returned
-                units for closed-loop hospital inventory control.
+                Every unit is scanned when packed, used and returned. That use builds a map of which sizes each region and
+                hospital needs, and a 3-month forecast of what to make or reorder.
               </p>
             </div>
 
-            <div className="card p-7 md:col-span-7">
+            <div className="card p-7 md:col-span-7" data-reveal style={{ "--rd": "90ms" } as React.CSSProperties}>
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-success-soft text-success">
                 <Bot className="h-5 w-5" />
               </div>
-              <h3 className="mt-5 font-display text-xl font-bold text-ink">OrthoCopilot Clinical Assistant</h3>
+              <h3 className="mt-5 font-display text-xl font-bold text-ink">AI assistant surgeon, with guardrails</h3>
               <p className="mt-3 text-base leading-relaxed text-secondary">
-                Context-aware AI assistant that reads live case measurements, simulation clearance metrics, and hospital
-                kit statistics to answer surgical planning questions instantaneously.
+                Reads the patient history, flags risks, and writes a pre-op briefing from the saved plan only. Names are
+                removed before anything is sent, and any number that is not in the plan is taken out automatically. The
+                surgeon always decides.
               </p>
               <div className="mt-5 flex flex-wrap gap-2">
-                {["Live Case Context", "Breach Diagnostics", "Kit Savings Breakdown"].map((tag) => (
+                {["History review", "Surgery plan steps", "Pre-op briefing", "Number check"].map((tag) => (
                   <span
                     key={tag}
                     className="rounded-lg border border-border-default bg-white px-3 py-1.5 text-sm font-medium text-secondary"
@@ -1029,20 +1112,20 @@ export const LandingView: React.FC<Props> = ({
           ============================================================ */}
       <section className="px-4 py-16 sm:px-8 sm:py-20 lg:px-14">
         <div className="mx-auto max-w-[1180px]">
-          <div className="relative overflow-hidden rounded-[30px] bg-primary px-6 py-14 text-center text-white shadow-[0_45px_90px_-45px_rgba(20,48,100,0.7)] sm:px-12">
+          <div data-reveal="scale" className="relative overflow-hidden rounded-[30px] bg-primary px-6 py-14 text-center text-white shadow-[0_45px_90px_-45px_rgba(20,48,100,0.7)] sm:px-12">
             <div className="relative z-10 mx-auto flex max-w-3xl flex-col items-center">
               <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-sm font-semibold text-white">
                 <Sparkles className="h-4 w-4" />
                 <span>Interactive live demo ready</span>
               </div>
               <h2 className="mt-5 font-display text-3xl font-semibold leading-[1.05] tracking-[-0.035em] sm:text-5xl">
-                Right-size the next femur
+                Right-size the next hip or knee
                 <br />
                 <span className="font-light text-white/70">before it reaches the OR.</span>
               </h2>
               <p className="mt-5 max-w-xl text-base leading-relaxed text-white/80">
-                Jump straight into the 3D Pre-Op Simulator with preloaded biplanar X-ray and CT reconstructions, or
-                upload your own millimeter-scale .stl mesh.
+                Open the workstation with demo hip and knee cases already built from X-rays, or start a new patient case
+                from the history.
               </p>
               <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
                 <button type="button" onClick={() => onStartWorkflow("simulator")} className="cta-pill">
@@ -1082,14 +1165,15 @@ export const LandingView: React.FC<Props> = ({
                 <span className="font-display text-lg font-semibold tracking-[-0.02em] text-ink">OrthoPlan</span>
               </div>
               <p className="mt-4 max-w-sm text-sm leading-relaxed text-secondary">
-                Pre-operative decision-support prototype for right-size femoral implant planning. All implant catalogs,
-                hospital histories, and sample reconstructions are labeled synthetic.
+                Pre-operative decision-support prototype for right-size hip and knee implant planning. Implant sizes come
+                from Orthovasive's published catalogues; hospitals, usage history and prices in the demo are synthetic and
+                labelled so.
               </p>
             </div>
 
             {[
-              { title: "Workflow", links: ["Case & Imaging", "3D Simulator", "Sizing Matrix", "Kits & Traceability"] },
-              { title: "Platform", links: ["Technology", "OrthoCopilot", "Pre-Op Report", "Offline Edge"] },
+              { title: "Planning", links: ["Patient history", "Femur & pelvis (hip)", "Knee", "Surgery plan"] },
+              { title: "Portals", links: ["Surgeon", "Hospital OT", "Distributor", "Manufacturer"] },
               { title: "Resources", links: ["Documentation", "Validation Notes", "Contact", "GitHub"] },
             ].map((col) => (
               <div key={col.title} className="md:col-span-2">

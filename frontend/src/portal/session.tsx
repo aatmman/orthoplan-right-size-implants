@@ -48,6 +48,7 @@ interface SessionValue {
   register: (payload: Record<string, string>) => Promise<SessionUser>;
   signOut: () => void;
   api: <T = any>(path: string, body?: unknown, method?: string) => Promise<T>;
+  setUser: (u: SessionUser) => void;
 }
 
 const SessionContext = createContext<SessionValue | null>(null);
@@ -124,7 +125,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     [token]
   );
 
-  const value = useMemo(() => ({ user, token, ready, signIn, register, signOut, api }), [user, token, ready, signIn, register, signOut, api]);
+  const value = useMemo(() => ({ user, token, ready, signIn, register, signOut, api, setUser }), [user, token, ready, signIn, register, signOut, api]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

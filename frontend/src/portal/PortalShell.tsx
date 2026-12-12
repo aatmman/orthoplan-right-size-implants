@@ -37,9 +37,9 @@ export function navFor(role: Role): NavItem[] {
   const analytics = { path: "/app/analytics", label: "Analytics", icon: BarChart3 };
   switch (role) {
     case "surgeon":
-      return [home, { path: "/app/plan", label: "Planning", icon: Stethoscope }, kits, { path: "/app/implants", label: "Implant register", icon: ScanLine }, analytics];
+      return [home, { path: "/app/patients", label: "Patients", icon: UserRound }, { path: "/app/plan", label: "Hip templating", icon: Stethoscope }, kits, { path: "/app/implants", label: "Implant register", icon: ScanLine }, analytics];
     case "hospital_ops":
-      return [home, kits, { path: "/app/invoices", label: "Invoices", icon: FileText }, { path: "/app/implants", label: "Implant register", icon: ScanLine }, analytics];
+      return [home, { path: "/app/patients", label: "Patients", icon: UserRound }, kits, { path: "/app/invoices", label: "Invoices", icon: FileText }, { path: "/app/implants", label: "Implant register", icon: ScanLine }, analytics];
     case "distributor_ops":
       return [home, kits, { path: "/app/demand", label: "Demand & forecast", icon: MapIcon }, { path: "/app/inventory", label: "Inventory", icon: Boxes }, { path: "/app/invoices", label: "Invoices", icon: FileText }, { path: "/app/trace", label: "Lot trace", icon: Search }, analytics];
     case "manufacturer_ops":
@@ -210,7 +210,7 @@ export function PortalShell({ path, children, flush }: { path: string; children:
   const current = items.find((i) => isActive(i.path));
   const pageTitle = path.startsWith("/app/settings") ? "Settings" : current?.label;
   const commands = [
-    ...(user.role === "surgeon" ? [{ label: "Plan a new case", hint: "Open the planning workstation", icon: Plus, run: () => navigate("/app/plan") }] : []),
+    ...(user.role === "surgeon" ? [{ label: "New patient case", hint: "History → AI review → X-rays → 3D plan", icon: Plus, run: () => navigate("/app/patients") }] : []),
     ...items.map((it) => ({ label: it.label, hint: `Go to ${it.label.toLowerCase()}`, icon: it.icon, run: () => navigate(it.path) })),
     { label: "Account settings", hint: "Profile and password", icon: Settings, run: () => navigate("/app/settings") },
     { label: "Sign out", hint: user.email, icon: LogOut, run: signOut },

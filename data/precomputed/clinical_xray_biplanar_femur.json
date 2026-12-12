@@ -193,5 +193,25 @@
     "canal_measured_directly": false,
     "neck_shaft_angle_confidence": "measured",
     "nsa_shaft_length_mm": 102.0
+  },
+  "auto_align": {
+    "lesser_trochanter": [
+      15.0,
+      -24.0,
+      166.6
+    ],
+    "lt_below_head_centre_mm": 38.4,
+    "shaft_up": [
+      -0.1546,
+      -0.1061,
+      0.9823
+    ],
+    "medial": [
+      0.9488,
+      0.2613,
+      0.1776
+    ],
+    "native_offset_mm": 38.9,
+    "label": "approximate, demo-grade: read off the 3D reconstruction"
   }
 }

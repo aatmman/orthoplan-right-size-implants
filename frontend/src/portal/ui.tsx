@@ -270,3 +270,17 @@ export function DemoNote() {
     </p>
   );
 }
+
+/** Download rows as a CSV file (opens in Excel / Sheets). */
+export function downloadCsv(name: string, head: string[], rows: (string | number | null | undefined)[][]) {
+  const esc = (v: unknown) => {
+    const t = v === null || v === undefined ? "" : String(v);
+    return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+  };
+  const csv = [head, ...rows].map((r) => r.map(esc).join(",")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}

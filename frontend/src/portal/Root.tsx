@@ -11,6 +11,7 @@ import { KitRequestForm, KitsPage } from "./pages/Kits";
 import { ImplantsPage, InventoryPage, InvoicesPage, TracePage } from "./pages/Operations";
 import { AnalyticsPage, SettingsPage } from "./pages/Analytics";
 import { DemandPage } from "./pages/Demand";
+import { PatientsPage } from "./patients/PatientsPage";
 
 const WS_TABS: WorkstationTab[] = ["case", "simulator", "sizing", "kits", "report"];
 
@@ -87,6 +88,7 @@ function PortalRoutes({ path, params }: { path: string; params: URLSearchParams 
   const content = (() => {
     if (page === "/app") return <DashboardPage />;
     if (page.startsWith("/app/plan")) return <PlanningPage params={params} />;
+    if (page.startsWith("/app/patients")) return <PatientsPage params={params} />;
     if (page.startsWith("/app/kits")) return <KitsPage params={params} />;
     if (page.startsWith("/app/inventory")) return <InventoryPage />;
     if (page.startsWith("/app/invoices")) return <InvoicesPage />;

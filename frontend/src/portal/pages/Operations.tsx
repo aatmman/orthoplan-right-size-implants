@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from "react";
-import { Search, ShieldAlert } from "lucide-react";
+import { Download, Search, ShieldAlert } from "lucide-react";
 import { useApi, useSession } from "../session";
 import { navigate } from "../router";
-import { cx, DemoNote, ErrorNote, Field, fmtDate, fmtDateTime, fmtINR, Loading, Modal, PageHeader, Panel, Pill, Stat, StatusBadge, Table, Td } from "../ui";
+import { cx, DemoNote, downloadCsv, ErrorNote, Field, fmtDate, fmtDateTime, fmtINR, Loading, Modal, PageHeader, Panel, Pill, Stat, StatusBadge, Table, Td } from "../ui";
 import { SIZE_COUNT, sizeNo } from "../../utils/sizes";
 
 // ---------------------------------------------------------------- inventory
@@ -22,11 +22,28 @@ interface Unit {
 }
 
 export function InventoryPage() {
-  const { user } = useSession();
-  const { data } = useApi<{ units: Unit[]; reprocess_limit: number }>("/inventory");
+  const { user, api } = useSession();
+  const { data, reload } = useApi<{ units: Unit[]; reprocess_limit: number }>("/inventory");
   const [view, setView] = useState<"sizes" | "units">("sizes");
   const [flag, setFlag] = useState<"all" | "attention">("all");
+  const [q, setQ] = useState("");
+  const [size, setSize] = useState(0);
+  const [retiring, setRetiring] = useState<Unit | null>(null);
+  const [reason, setReason] = useState("");
+  const [err, setErr] = useState<string | null>(null);
   if (!data) return <Loading />;
+  const canRetire = user!.role === "distributor_ops" || user!.role === "manufacturer_ops";
+  const retire = async () => {
+    setErr(null);
+    try {
+      await api(`/inventory/${retiring!.id}/retire`, { reason });
+      setRetiring(null);
+      setReason("");
+      reload();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
   const units = data.units;
   const isMfr = user!.role === "manufacturer_ops";
   const attention = (u: Unit) => u.status === "in_stock" && (u.at_reprocess_limit || u.days_to_expiry <= 90 || u.idle_days >= 45);
@@ -40,7 +57,9 @@ export function InventoryPage() {
       flagged: s.filter(attention).length,
     };
   });
-  const list = flag === "attention" ? units.filter(attention) : units;
+  const t = q.trim().toLowerCase();
+  const list = units.filter((u) => (flag !== "attention" || attention(u)) && (!size || u.size_id === size) && (!t || [u.serial, u.lot, u.location_name].some((v) => v.toLowerCase().includes(t))));
+  const why = (u: Unit) => [u.at_reprocess_limit && `reprocessed ${u.reprocess_count}×`, u.days_to_expiry <= 90 && (u.days_to_expiry < 0 ? "expired" : `expires in ${u.days_to_expiry} d`), u.idle_days >= 45 && `idle ${u.idle_days} d`].filter(Boolean).join(" · ");
 
   return (
     <>
@@ -70,11 +89,32 @@ export function InventoryPage() {
           </div>
         }
         actions={
-          view === "units" && (
-            <select className="input !w-auto !py-1.5 !text-sm" value={flag} onChange={(e) => setFlag(e.target.value as "all" | "attention")}>
-              <option value="all">All units</option>
-              <option value="attention">Needs attention</option>
-            </select>
+          view === "units" ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative w-56">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+                <input className="input !py-1.5 !pl-9 !text-sm" placeholder="Serial, lot, location…" value={q} onChange={(e) => setQ(e.target.value)} />
+              </div>
+              <select className="input !w-auto !py-1.5 !text-sm" value={size} onChange={(e) => setSize(Number(e.target.value))} aria-label="Size">
+                <option value={0}>All sizes</option>
+                {Array.from({ length: SIZE_COUNT }, (_, i) => (
+                  <option key={i} value={i + 1}>
+                    Size {sizeNo(i + 1)}
+                  </option>
+                ))}
+              </select>
+              <select className="input !w-auto !py-1.5 !text-sm" value={flag} onChange={(e) => setFlag(e.target.value as "all" | "attention")}>
+                <option value="all">All units</option>
+                <option value="attention">Needs attention</option>
+              </select>
+              <button className="btn btn-secondary btn-sm" onClick={() => downloadCsv("inventory.csv", ["serial", "size", "lot", "status", "location", "expiry", "reprocessed", "idle_days"], list.map((u) => [u.serial, sizeNo(u.size_id), u.lot, u.status, u.location_name, u.expiry, u.reprocess_count, u.idle_days]))}>
+                <Download className="h-4 w-4" /> CSV
+              </button>
+            </div>
+          ) : (
+            <button className="btn btn-secondary btn-sm" onClick={() => downloadCsv("inventory_by_size.csv", ["size", "in_stock", "in_kits", "quarantined", "needs_attention"], bySize.map((r) => [sizeNo(r.size), r.stock, r.kit, r.quarantined, r.flagged]))}>
+              <Download className="h-4 w-4" /> CSV
+            </button>
           )
         }
       >
@@ -82,7 +122,11 @@ export function InventoryPage() {
           <Table head={["Size", "In stock", "In kits", "Quarantined", "Needs attention", ""]}>
             {bySize.map((r) => (
               <tr key={r.size}>
-                <Td mono>{sizeNo(r.size)}</Td>
+                <Td mono>
+                  <button className="text-primary hover:underline" onClick={() => (setSize(r.size), setView("units"))} title="Show these units">
+                    {sizeNo(r.size)}
+                  </button>
+                </Td>
                 <Td>
                   <span className={cx("tabular-nums", r.stock <= 1 && "font-semibold text-danger")}>{r.stock}</span>
                   {r.stock <= 1 && <span className="ml-2 text-xs text-danger">low</span>}
@@ -99,7 +143,7 @@ export function InventoryPage() {
             ))}
           </Table>
         ) : (
-          <Table head={["Serial", "Size", "Lot", "Status", "Location", "Expiry", "Reprocessed", "Idle"]}>
+          <Table head={["Serial", "Size", "Lot", "Status", "Location", "Expiry", "Reprocessed", "Idle", ""]} empty="No units match.">
             {list.slice(0, 400).map((u) => (
               <tr key={u.id}>
                 <Td mono>{u.serial}</Td>
@@ -112,11 +156,45 @@ export function InventoryPage() {
                 <Td className={cx(u.days_to_expiry <= 90 && "font-medium text-warning")}>{fmtDate(u.expiry)}</Td>
                 <Td className={cx(u.at_reprocess_limit && "font-medium text-danger")}>{u.reprocess_count}×</Td>
                 <Td className="text-ink-secondary">{u.idle_days} d</Td>
+                <Td>
+                  {canRetire && u.status === "in_stock" && (attention(u) ? (
+                    <button className="btn btn-secondary btn-sm !py-1 text-xs" onClick={() => (setRetiring(u), setErr(null))} title={why(u)}>
+                      Retire
+                    </button>
+                  ) : null)}
+                </Td>
               </tr>
             ))}
           </Table>
         )}
       </Panel>
+      <Modal
+        open={Boolean(retiring)}
+        onClose={() => setRetiring(null)}
+        title={`Retire unit ${retiring?.serial || ""}`}
+        footer={
+          <>
+            <button className="btn btn-ghost btn-sm" onClick={() => setRetiring(null)}>
+              Keep in stock
+            </button>
+            <button className="btn btn-primary btn-sm" disabled={!reason.trim()} onClick={retire}>
+              Retire unit
+            </button>
+          </>
+        }
+      >
+        {retiring && (
+          <div className="space-y-3 text-sm">
+            <p className="text-ink">
+              Size {sizeNo(retiring.size_id)} · lot <span className="font-mono">{retiring.lot}</span> · {why(retiring) || "no flags"}. A retired unit is taken out of stock and can no longer be packed into a kit.
+            </p>
+            <Field label="Reason">
+              <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. reached reprocess limit / packaging damaged / expired" autoFocus />
+            </Field>
+            <ErrorNote>{err}</ErrorNote>
+          </div>
+        )}
+      </Modal>
       <DemoNote />
     </>
   );
@@ -144,9 +222,24 @@ export function InvoicesPage() {
   const [open, setOpen] = useState<Invoice | null>(null);
   const [note, setNote] = useState("");
   const [err, setErr] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const [st, setSt] = useState("");
   if (!data) return <Loading />;
-  const inv = data.invoices;
-  const pending = inv.filter((i) => i.status === "issued");
+  const all = data.invoices;
+  const inv = all.filter((i) => (!st || i.status === st) && (!q.trim() || [i.id, i.kit_id, i.patient_ref, i.hospital_name, i.distributor_name].some((v) => v?.toLowerCase().includes(q.trim().toLowerCase()))));
+  const canReissue = user!.role === "distributor_ops";
+  const reissue = async () => {
+    setErr(null);
+    try {
+      await api(`/invoices/${open!.id}/reissue`, { note });
+      setOpen(null);
+      setNote("");
+      reload();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+  const pending = all.filter((i) => i.status === "issued");
   const canDecide = user!.role === "hospital_ops";
   const decide = async (d: "approve" | "dispute") => {
     setErr(null);
@@ -168,10 +261,30 @@ export function InvoicesPage() {
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <Stat label="Awaiting approval" value={pending.length} tone={pending.length ? "warn" : "default"} />
         <Stat label="Value awaiting approval" value={fmtINR(pending.reduce((a, i) => a + i.total, 0))} />
-        <Stat label="Disputed" value={inv.filter((i) => i.status === "disputed").length} />
+        <Stat label="Disputed" value={all.filter((i) => i.status === "disputed").length} tone={all.some((i) => i.status === "disputed") ? "bad" : "default"} />
       </div>
-      <Panel pad={false}>
-        <Table head={["Invoice", "Date", "Kit", "Patient", user!.role === "distributor_ops" ? "Hospital" : "Distributor", "Lines", "Total", "Status"]}>
+      <Panel
+        pad={false}
+        title={`${inv.length} invoices`}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-56">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+              <input className="input !py-1.5 !pl-9 !text-sm" placeholder="Invoice, kit, patient…" value={q} onChange={(e) => setQ(e.target.value)} />
+            </div>
+            <select className="input !w-auto !py-1.5 !text-sm" value={st} onChange={(e) => setSt(e.target.value)} aria-label="Status">
+              <option value="">All</option>
+              <option value="issued">Awaiting approval</option>
+              <option value="approved">Approved</option>
+              <option value="disputed">Disputed</option>
+            </select>
+            <button className="btn btn-secondary btn-sm" onClick={() => downloadCsv("invoices.csv", ["invoice", "date", "kit", "patient", "hospital", "distributor", "lines", "subtotal", "gst", "total", "status"], inv.map((i) => [i.id, i.created_at.slice(0, 10), i.kit_id, i.patient_ref, i.hospital_name, i.distributor_name, i.lines.length, i.subtotal, i.gst, i.total, i.status]))}>
+              <Download className="h-4 w-4" /> CSV
+            </button>
+          </div>
+        }
+      >
+        <Table head={["Invoice", "Date", "Kit", "Patient", user!.role === "distributor_ops" ? "Hospital" : "Distributor", "Lines", "Total", "Status"]} empty="No invoices match.">
           {inv.map((i) => (
             <tr key={i.id} className="cursor-pointer hover:bg-subtle/60" onClick={() => setOpen(i)}>
               <Td mono>{i.id}</Td>
@@ -207,7 +320,15 @@ export function InvoicesPage() {
                 Approve
               </button>
             </>
-          ) : undefined
+          ) : canReissue && open?.status === "disputed" ? (
+            <button className="btn btn-primary btn-sm" onClick={reissue} disabled={!note.trim()} title={note.trim() ? "" : "Say what was corrected"}>
+              Re-issue for approval
+            </button>
+          ) : (
+            <button className="btn btn-secondary btn-sm" onClick={() => window.print()}>
+              Print
+            </button>
+          )
         }
       >
         {open && (
@@ -260,10 +381,15 @@ export function InvoicesPage() {
                 </tr>
               </tfoot>
             </table>
-            {open.dispute_note && <div className="rounded-md bg-red-50 px-3 py-2 text-red-700">Dispute: {open.dispute_note}</div>}
+            {open.dispute_note && <div className={cx("rounded-md px-3 py-2", open.status === "disputed" ? "bg-red-50 text-red-700" : "bg-subtle text-ink-secondary")}>{open.status === "disputed" ? "Dispute: " : "History: "}{open.dispute_note}</div>}
             {canDecide && open.status === "issued" && (
               <Field label="Note" hint="Required to dispute (e.g. unit not used, wrong lot).">
                 <input className="input" value={note} onChange={(e) => setNote(e.target.value)} />
+              </Field>
+            )}
+            {canReissue && open.status === "disputed" && (
+              <Field label="What was corrected" hint="The hospital sees this note when you re-issue.">
+                <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. removed the unused unit, credit note raised" />
               </Field>
             )}
             <ErrorNote>{err}</ErrorNote>
@@ -309,9 +435,14 @@ export function ImplantsPage() {
       <Panel
         pad={false}
         actions={
-          <div className="relative w-72">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
-            <input className="input !py-1.5 !pl-9" placeholder="Patient, serial, lot…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <div className="flex items-center gap-2">
+            <div className="relative w-72">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+              <input className="input !py-1.5 !pl-9" placeholder="Patient, serial, lot…" value={q} onChange={(e) => setQ(e.target.value)} />
+            </div>
+            <button className="btn btn-secondary btn-sm" onClick={() => downloadCsv("implant_register.csv", ["date", "patient", "procedure", "side", "hospital", "surgeon", "sku", "serial", "lot", "predicted_size", "used_size"], rows.map((r) => [r.used_at?.slice(0, 10), r.patient_ref, r.procedure, r.side, r.hospital_name, r.surgeon_name, r.sku, r.serial, r.lot, sizeNo(r.predicted_size), sizeNo(r.size_id)]))}>
+              <Download className="h-4 w-4" /> CSV
+            </button>
           </div>
         }
         title={`${rows.length} implants`}
@@ -399,12 +530,12 @@ export function TracePage() {
           className="flex flex-wrap items-end gap-3"
         >
           <Field label="Lot number">
-            <input className="input w-64 font-mono" value={lot} onChange={(e) => setLot(e.target.value)} placeholder="e.g. L114A" />
+            <input className="input w-64 font-mono" value={lot} onChange={(e) => setLot(e.target.value)} placeholder="e.g. L105B" />
           </Field>
           <button className="btn btn-primary" type="submit" disabled={!lot.trim()}>
             Trace
           </button>
-          <span className="pb-2.5 text-xs text-ink-muted">Demo lots look like L1 + size + A/B/C, e.g. L114A, L213B.</span>
+          <span className="pb-2.5 text-xs text-ink-muted">Demo lots: L + batch (1 or 2) + size code 01–09 (sizes 0–8) + A/B/C, e.g. L105B, L206C.</span>
         </form>
         <div className="mt-3">
           <ErrorNote>{err}</ErrorNote>

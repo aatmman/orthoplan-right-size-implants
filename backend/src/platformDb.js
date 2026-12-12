@@ -109,6 +109,13 @@ export const listOrganizations = (type) => (type ? all("SELECT * FROM organizati
 
 const ROLE_FOR_ORG = { hospital: ["surgeon", "hospital_ops"], distributor: ["distributor_ops"], manufacturer: ["manufacturer_ops"] };
 
+export function updateProfile(user, { name, title } = {}) {
+  const n = String(name ?? user.name).trim();
+  if (n.length < 2) throw httpError(400, "Enter your name.");
+  run("UPDATE users SET name=?, title=? WHERE id=?", n.slice(0, 80), String(title ?? user.title ?? "").trim().slice(0, 80), user.id);
+  return publicUser(getUserById(user.id));
+}
+
 export function createUser({ name, email, password, org_id, role, title = "" }) {
   const org = one("SELECT * FROM organizations WHERE id = ?", org_id);
   if (!org) throw httpError(400, "Choose your organisation.");
@@ -375,6 +382,29 @@ export function decideInvoice(user, id, decision, note = "") {
   logEvent({ kit_id: inv.kit_id, user, type: `invoice_${status}`, message: `Invoice ${id} ${status}${note ? `: ${note}` : ""}` });
 }
 
+/** Distributor answers a dispute: fixes the issue offline and re-issues the invoice for approval. */
+export function reissueInvoice(user, id, note = "") {
+  if (user.role !== "distributor_ops") throw httpError(403, "Only the distributor can re-issue an invoice.");
+  const inv = one("SELECT * FROM invoices WHERE id=? AND distributor_id=?", id, user.org_id);
+  if (!inv) throw httpError(404, "Invoice not found.");
+  if (inv.status !== "disputed") throw httpError(409, "Only a disputed invoice can be re-issued.");
+  if (!String(note).trim()) throw httpError(400, "Say what was corrected.");
+  run("UPDATE invoices SET status='issued', approved_at=NULL, dispute_note=? WHERE id=?", `Re-issued: ${String(note).trim()} (was: ${inv.dispute_note || "disputed"})`, id);
+  logEvent({ kit_id: inv.kit_id, user, type: "invoice_reissued", message: `Invoice ${id} re-issued: ${note}` });
+}
+
+/** Take a worn, expired or damaged unit out of use. It can no longer be packed. */
+export function retireUnit(user, unitId, reason = "") {
+  if (!["distributor_ops", "manufacturer_ops"].includes(user.role)) throw httpError(403, "Only the distributor or manufacturer can retire a unit.");
+  const u = one("SELECT * FROM units WHERE id=?", unitId);
+  if (!u) throw httpError(404, "Unit not found.");
+  if (user.role === "distributor_ops" && u.owner_org !== user.org_id) throw httpError(403, "This unit is not in your stock.");
+  if (u.status !== "in_stock") throw httpError(409, `Only units in stock can be retired (this one is ${u.status.replace("_", " ")}).`);
+  if (!String(reason).trim()) throw httpError(400, "Give a reason.");
+  run("UPDATE units SET status='quarantined', last_moved_at=? WHERE id=?", nowIso(), unitId);
+  logEvent({ unit_id: unitId, user, type: "unit_retired", message: `Unit ${u.serial} (lot ${u.lot}) retired: ${reason}` });
+}
+
 // ---------------------------------------------------------------- inventory, trace, recalls
 export function listInventory(user, { status, size } = {}) {
   let where = "1=1";
@@ -532,6 +562,14 @@ function forecastBySize(monthlyBySize, h) {
   return { totals: f, totalSd: sd, mix, bySize: f.map((tot) => mix.map((m) => tot * m)) };
 }
 
+// Map positions (approximate city centres) for the demand map. Hospitals themselves are synthetic.
+const CITY_COORDS = {
+  Pune: [18.5204, 73.8567], Satara: [17.6805, 74.0183], Solapur: [17.6599, 75.9064], Nashik: [19.9975, 73.7898],
+  Aurangabad: [19.8762, 75.3433], Nagpur: [21.1458, 79.0882], Hyderabad: [17.385, 78.4867], Warangal: [17.9689, 79.5941],
+  Vijayawada: [16.5062, 80.648], Visakhapatnam: [17.6868, 83.2185], Mumbai: [19.076, 72.8777],
+};
+const REGION_COORDS = { Maharashtra: [19.3, 75.5], Telangana: [17.9, 79.0], "Andhra Pradesh": [16.2, 80.6] };
+
 export function demandAnalytics(user, { months = 12 } = {}) {
   if (!["distributor_ops", "manufacturer_ops"].includes(user.role)) throw httpError(403, "Demand analytics are for distributor and manufacturer users.");
   months = [3, 6, 12].includes(Number(months)) ? Number(months) : 12;
@@ -551,7 +589,7 @@ export function demandAnalytics(user, { months = 12 } = {}) {
       if (!window.has(monthKey(r.used_at))) continue;
       const key = g === "region" ? r.region : g === "city" ? `${r.city}|${r.region}` : r.hospital_id;
       const row = (rows[key] = rows[key] || { key, label: g === "hospital" ? r.hospital : g === "city" ? r.city : r.region,
-        sub: g === "hospital" ? `${r.city}, ${r.region}` : g === "city" ? r.region : "", region: r.region, counts: Array(FULL_TRAY_UNITS).fill(0), total: 0, hospitals: new Set() });
+        sub: g === "hospital" ? `${r.city}, ${r.region}` : g === "city" ? r.region : "", region: r.region, city: r.city, counts: Array(FULL_TRAY_UNITS).fill(0), total: 0, hospitals: new Set() });
       row.counts[r.size_id - 1]++;
       row.total++;
       row.hospitals.add(r.hospital_id);
@@ -561,7 +599,9 @@ export function demandAnalytics(user, { months = 12 } = {}) {
       const sorted = r.counts.map((c, i) => [c, i + 1]).sort((a, b) => b[0] - a[0]);
       let acc = 0; const core = [];
       for (const [c, s] of sorted) { if (acc >= 0.8 * r.total) break; acc += c; core.push(s); }
-      return { key: r.key, label: r.label, sub: r.sub, region: r.region, regionTotal: 0, counts: r.counts, total: r.total, hospitals: r.hospitals.size,
+      const pos = g === "region" ? REGION_COORDS[r.region] : CITY_COORDS[r.city];
+      const jit = g === "hospital" ? (r.key.charCodeAt(r.key.length - 1) % 5) * 0.03 : 0; // hospitals in one city: small offset so markers don't overlap
+      return { key: r.key, label: r.label, sub: r.sub, region: r.region, lat: pos ? pos[0] + jit : null, lng: pos ? pos[1] - jit : null, regionTotal: 0, counts: r.counts, total: r.total, hospitals: r.hospitals.size,
         mean_size: Math.round(mean * 10) / 10, core_sizes: core.sort((a, b) => a - b) };
     });
     const regionTotals = {};

@@ -1,0 +1,179 @@
+{
+  "schema_version": "1.0",
+  "case_id": "sim_xray_biplanar_pelvis",
+  "anatomy": "pelvis",
+  "modality": "biplanar_xray",
+  "source_views": [
+    "AP",
+    "Lateral"
+  ],
+  "model_name": "xrayto3D-benchmark hip ensemble (TwoDPermuteConcat__dice=0.86 + SwinUNETR__dice=0.85 + UNet__dice=0.85 + MultiScale2DPermuteConcat__acc=0.85) + clinical->DRR translator",
+  "units": "mm",
+  "coordinate_frame": "RAS (x=Right, y=Anterior, z=Superior), z=0 at the most inferior vertex",
+  "anatomy_note": "both hip bones + sacrum as one surface (NAAMII TotalSeg-Hips label), 2.25 mm network voxels",
+  "is_synthetic": true,
+  "fallback_mode": false,
+  "extents_mm": [
+    269.0,
+    148.3,
+    216.9
+  ],
+  "watertight": true,
+  "volume_cm3": 984.0,
+  "faces": 39998,
+  "sha256": "82130ecc607e039dcb74f24ddaaf652fcf3c92d3db6e982e74030d3d8b757659",
+  "reconstruction_qa": {
+    "flip_lat": false,
+    "preprocessing": "translator",
+    "confidence": 0.814,
+    "ensemble_member_sd": 0.126,
+    "ap_silhouette_dice": 0.54,
+    "lat_silhouette_dice": 0.806,
+    "ap_heads_px": [
+      [
+        143.2,
+        327.0,
+        32.7
+      ],
+      [
+        363.9,
+        304.9,
+        33.1
+      ]
+    ],
+    "lat_head_px": [
+      171.7,
+      260.9,
+      31.3
+    ],
+    "ap_mm_per_px": 0.8116,
+    "lat_mm_per_px": 0.8409,
+    "scale_source": "given pixel spacing",
+    "recentring_moves_mm": [
+      [
+        -0.4,
+        6.2,
+        -3.5
+      ],
+      [
+        -0.2,
+        1.3,
+        -0.8
+      ],
+      [
+        -0.1,
+        0.2,
+        -0.1
+      ]
+    ],
+    "ensemble": [
+      "TwoDPermuteConcat__dice=0.86",
+      "SwinUNETR__dice=0.85",
+      "UNet__dice=0.85",
+      "MultiScale2DPermuteConcat__acc=0.85"
+    ],
+    "voxel_mm": 2.25,
+    "field_of_view_mm": 288
+  },
+  "ap_preview": "sim_xray_biplanar_pelvis_ap.png",
+  "lat_preview": "sim_xray_biplanar_pelvis_lat.png",
+  "accuracy_reference": {
+    "simulated_films_translator_ensemble_dice_pct": 82.32,
+    "hd95_mm": 7.62,
+    "n_test_pelvises": 40,
+    "drr_ensemble_dice_pct": 86.27,
+    "note": "held-out TotalSeg CTs; simulated films, not real films; source ml/results_hip_clinical_sim.json"
+  },
+  "notes": "Approximate, demo-grade. Decision-support prototype, not for clinical use. 3D shape inferred from TWO radiographs (AP pelvis + lateral pelvis); a single view is not sufficient. accuracy_reference gives held-out DRR and simulated-film Dice, NOT accuracy on this film. Absolute scale: given pixel spacing.",
+  "input_note": "simulated full-size pelvis films made from a held-out TotalSegmentator CT (s1069); not real films",
+  "labels": [
+    "approximate, demo-grade",
+    "Decision-support prototype, not for clinical use"
+  ],
+  "auto_align": {
+    "right": {
+      "socket_centre": [
+        75.0,
+        22.5,
+        65.0
+      ],
+      "nearest_wall_mm": 13.5,
+      "medial_wall_coverage": 0.72,
+      "screw_paths": [
+        {
+          "name": "upper-back A",
+          "dir": [
+            -0.251,
+            -0.351,
+            0.902
+          ],
+          "bone_profile": "00000000000000111111111111111111111111111111111111111111111111111111111111111111111111111111111",
+          "step_mm": 1
+        },
+        {
+          "name": "upper-back B",
+          "dir": [
+            -0.201,
+            -0.624,
+            0.755
+          ],
+          "bone_profile": "00000000000000111111111111111111111111111111111111111111111000000010101111111111111111111111111",
+          "step_mm": 1
+        },
+        {
+          "name": "upper",
+          "dir": [
+            -0.301,
+            -0.05,
+            0.952
+          ],
+          "bone_profile": "00000000000001111111111111111111111111111111111100000000000000000000000000000000000000000000000",
+          "step_mm": 1
+        }
+      ]
+    },
+    "left": {
+      "socket_centre": [
+        -72.5,
+        22.5,
+        67.5
+      ],
+      "nearest_wall_mm": 14.3,
+      "medial_wall_coverage": 0.73,
+      "screw_paths": [
+        {
+          "name": "upper-back A",
+          "dir": [
+            0.251,
+            -0.351,
+            0.902
+          ],
+          "bone_profile": "00000000000000011111111111111111111111111111111111111111111111111111111111111111111111111111111",
+          "step_mm": 1
+        },
+        {
+          "name": "upper-back B",
+          "dir": [
+            0.201,
+            -0.624,
+            0.755
+          ],
+          "bone_profile": "00000000000000011111111111111111111111111111111111111111111000000000011111111111111111111111111",
+          "step_mm": 1
+        },
+        {
+          "name": "upper",
+          "dir": [
+            0.301,
+            -0.05,
+            0.952
+          ],
+          "bone_profile": "00000000000000011111111111111111111111111111100000000000000000000000000000000000000000000000000",
+          "step_mm": 1
+        }
+      ]
+    },
+    "label": "approximate, demo-grade: socket centre = the point beside the pelvis whose medial side is most fully walled in by bone (sphere search on the 3D pelvis); check on the AP pelvis X-ray",
+    "inter_socket_distance_mm": 147.5
+  }
+}

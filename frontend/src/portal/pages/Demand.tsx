@@ -3,6 +3,7 @@ import { Activity, Building2, Download, Factory, Info, MapPinned, Target, Trendi
 import { useApi, useSession } from "../session";
 import { cx, DemoNote, ErrorNote, Loading, PageHeader, Panel, Pill, Stat, Table, Td } from "../ui";
 import { SIZE_COUNT, sizeName, sizeNo } from "../../utils/sizes";
+import { DemandMap } from "./DemandMap";
 
 interface HeatRow {
   key: string;
@@ -13,6 +14,8 @@ interface HeatRow {
   hospitals: number;
   mean_size: number;
   core_sizes: number[];
+  lat?: number | null;
+  lng?: number | null;
 }
 interface PlanRow {
   size: number;
@@ -110,6 +113,25 @@ export function DemandPage() {
           tone={data.plan.some((p) => p.order_by === "now") ? "warn" : "good"}
         />
       </div>
+
+      <Panel
+        className="mt-6"
+        title="Demand map"
+        subtitle="Where each size is used. Pick a size to see which areas use it most."
+        actions={
+          <Segmented
+            value={grain}
+            onChange={(v) => setGrain(v as typeof grain)}
+            options={[
+              { value: "region", label: "Region" },
+              { value: "city", label: "City" },
+              { value: "hospital", label: "Hospital" },
+            ]}
+          />
+        }
+      >
+        <DemandMap rows={rows} grain={grain} />
+      </Panel>
 
       <Panel
         className="mt-6"

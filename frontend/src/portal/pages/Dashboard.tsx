@@ -4,6 +4,8 @@ import { useApi, useSession } from "../session";
 import { navigate } from "../router";
 import { DemoNote, fmtPct, Loading, PageHeader, Panel, Pill, Stat, StatusBadge, Table, Td } from "../ui";
 import { needsAction, SurgeryCell, type Kit } from "./Kits";
+import type { PatientCase } from "../patients/data";
+import { STATUS_LABEL } from "../patients/data";
 
 export interface Analytics {
   kits_total: number;
@@ -44,6 +46,8 @@ export function DashboardPage() {
   const { user } = useSession();
   const { data: a } = useApi<Analytics>("/analytics");
   const { data: k } = useApi<{ kits: Kit[] }>("/kits?status=requested,accepted,packed,dispatched,received,used,returned");
+  const hospital = user!.role === "surgeon" || user!.role === "hospital_ops";
+  const { data: pc } = useApi<{ cases: PatientCase[] }>(hospital ? "/patients" : null);
   if (!a || !k) return <Loading />;
   const role = user!.role;
   const open = [...k.kits].sort((x, y) => x.surgery_at.localeCompare(y.surgery_at));
@@ -61,8 +65,8 @@ export function DashboardPage() {
         subtitle={GREETING[role]}
         actions={
           role === "surgeon" ? (
-            <button className="btn btn-primary btn-sm" onClick={() => navigate("/app/plan")}>
-              <Plus className="h-4 w-4" /> Plan a new case
+            <button className="btn btn-primary btn-sm" onClick={() => navigate("/app/patients", { new: "1" })}>
+              <Plus className="h-4 w-4" /> New patient case
             </button>
           ) : null
         }
@@ -73,7 +77,7 @@ export function DashboardPage() {
           <>
             <Stat icon={ClipboardCheck} label="Waiting on you" value={mine.length} hint="accept, pack, dispatch or reconcile" tone={mine.length ? "warn" : "default"} onClick={() => navigate("/app/kits")} />
             <Stat icon={Truck} label="Kits in the field" value={open.filter((x) => ["dispatched", "received", "used"].includes(x.status)).length} />
-            <Stat icon={RefreshCcw} label="Units at reprocess limit" value={a.inventory_at_reprocess_limit} hint={`≥ ${a.reprocess_limit} cycles — retire or inspect`} tone={a.inventory_at_reprocess_limit ? "bad" : "default"} />
+            <Stat icon={RefreshCcw} label="Units at reprocess limit" value={a.inventory_at_reprocess_limit} hint={`≥ ${a.reprocess_limit} cycles — retire or inspect`} tone={a.inventory_at_reprocess_limit ? "bad" : "default"} onClick={() => navigate("/app/inventory")} />
             <Stat icon={CalendarClock} label="Expiring in 90 days" value={a.inventory_expiring_90d} hint="ship these first" tone={a.inventory_expiring_90d ? "warn" : "default"} />
           </>
         ) : role === "manufacturer_ops" ? (
@@ -92,6 +96,41 @@ export function DashboardPage() {
           </>
         )}
       </div>
+
+      {hospital && pc && (
+        <Panel
+          className="mt-6"
+          title="Patient cases"
+          pad={false}
+          actions={
+            <a href="#/app/patients" className="flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+              All cases <ArrowRight className="h-3.5 w-3.5" />
+            </a>
+          }
+        >
+          {pc.cases.length === 0 ? (
+            <div className="px-5 py-6 text-sm text-ink-secondary">No patient cases yet. {role === "surgeon" && <a className="font-medium text-primary hover:underline" href="#/app/patients?new=1">Start one</a>}</div>
+          ) : (
+            <Table head={["Case", "Patient", "Joint", "Procedure", "Stage", "Next step"]}>
+              {pc.cases.slice(0, 5).map((c) => {
+                const next = { intake: "Add history and run AI review", analysed: "Check the AI review, add X-rays", imaging: "Plan in 3D", planned: "Request the kit", kit_requested: "Wait for the kit" }[c.status];
+                return (
+                  <tr key={c.id} className="cursor-pointer hover:bg-subtle/60" onClick={() => navigate("/app/patients", { id: c.id })}>
+                    <Td mono>{c.id}</Td>
+                    <Td>{c.patient_ref}</Td>
+                    <Td>{c.anatomy === "unknown" ? "—" : c.anatomy}</Td>
+                    <Td className="max-w-[260px] truncate">{c.procedure || "—"}</Td>
+                    <Td>
+                      <Pill tone={c.status === "planned" || c.status === "kit_requested" ? "good" : c.status === "intake" ? "neutral" : "info"}>{STATUS_LABEL[c.status]}</Pill>
+                    </Td>
+                    <Td className="text-ink-secondary">{next}</Td>
+                  </tr>
+                );
+              })}
+            </Table>
+          )}
+        </Panel>
+      )}
 
       <div className="mt-6 grid items-start gap-6 xl:grid-cols-[1fr_340px]">
         <Panel

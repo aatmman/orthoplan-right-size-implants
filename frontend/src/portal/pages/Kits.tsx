@@ -130,7 +130,11 @@ export function KitsPage({ params }: { params: URLSearchParams }) {
         subtitle={
           isDist
             ? "Requests from hospitals. Accept, pack from stock (first-expiry-first), dispatch, and reconcile returns."
-            : "Every right-size kit for your cases, from request to return. Kits must be checked in at least 48 hours before surgery."
+            : user!.role === "manufacturer_ops"
+              ? "Every right-size kit across your network, from request to return: what was sent, what was used and what came back."
+              : user!.role === "hospital_ops"
+                ? "Kits for your hospital's cases. Check each kit in at least 48 hours before surgery, record what was used, and send the rest back."
+                : "Every right-size kit for your cases, from request to return. Kits must be checked in at least 48 hours before surgery."
         }
         actions={
           user!.role === "surgeon" && (
