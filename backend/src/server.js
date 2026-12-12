@@ -72,6 +72,15 @@ async function proxyJson(url, options = {}) {
   return parsed;
 }
 
+// Root message for the API-only deploy (Render). When the built frontend is bundled, it serves "/" instead.
+if (!fs.existsSync(FRONTEND_DIST)) app.get("/", (_req, res) => {
+  res.json({
+    service: "OrthoPlan API",
+    status: "ok",
+    note: "This is the backend only. Open the website on its frontend address. Health check: /api/health",
+  });
+});
+
 app.get("/api/health", async (_req, res) => {
   let geometryHealth = { status: "unreachable" };
   try {
