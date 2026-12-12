@@ -1,0 +1,157 @@
+{
+ "summary": {
+  "model_on_simulated_inputs": {
+   "femur": 0.785,
+   "tibia": 0.701,
+   "patella": 0.836
+  },
+  "film_path_true_scale": {
+   "femur": 0.779,
+   "tibia": 0.701,
+   "patella": 0.831
+  },
+  "film_path_condyle_prior": {
+   "femur": 0.748,
+   "tibia": 0.656,
+   "patella": 0.746
+  },
+  "n_test_knees": 11,
+  "condyle_width_prior_mm": 85.9,
+  "orientation_correct": "11/11",
+  "note": "simulated films from held-out cadaver CTs, made to look like films; not real films"
+ },
+ "cases": [
+  {
+   "case": "019_L",
+   "side": "left",
+   "condyle_width_mm": 90.0,
+   "orientation_correct": true,
+   "femur_true_scale": 0.795,
+   "tibia_true_scale": 0.736,
+   "patella_true_scale": 0.823,
+   "femur_prior": 0.75,
+   "tibia_prior": 0.671,
+   "patella_prior": 0.649
+  },
+  {
+   "case": "019_R",
+   "side": "right",
+   "condyle_width_mm": 93.0,
+   "orientation_correct": true,
+   "femur_true_scale": 0.776,
+   "tibia_true_scale": 0.692,
+   "patella_true_scale": 0.788,
+   "femur_prior": 0.674,
+   "tibia_prior": 0.539,
+   "patella_prior": 0.462
+  },
+  {
+   "case": "z019_L",
+   "side": "left",
+   "condyle_width_mm": 89.0,
+   "orientation_correct": true,
+   "femur_true_scale": 0.781,
+   "tibia_true_scale": 0.702,
+   "patella_true_scale": 0.831,
+   "femur_prior": 0.727,
+   "tibia_prior": 0.649,
+   "patella_prior": 0.719
+  },
+  {
+   "case": "z019_R",
+   "side": "right",
+   "condyle_width_mm": 89.0,
+   "orientation_correct": true,
+   "femur_true_scale": 0.803,
+   "tibia_true_scale": 0.721,
+   "patella_true_scale": 0.867,
+   "femur_prior": 0.766,
+   "tibia_prior": 0.668,
+   "patella_prior": 0.747
+  },
+  {
+   "case": "z049_L",
+   "side": "left",
+   "condyle_width_mm": 86.0,
+   "orientation_correct": true,
+   "femur_true_scale": 0.847,
+   "tibia_true_scale": 0.838,
+   "patella_true_scale": 0.842,
+   "femur_prior": 0.847,
+   "tibia_prior": 0.838,
+   "patella_prior": 0.84
+  },
+  {
+   "case": "z049_R",
+   "side": "right",
+   "condyle_width_mm": 86.0,
+   "orientation_correct": true,
+   "femur_true_scale": 0.841,
+   "tibia_true_scale": 0.81,
+   "patella_true_scale": 0.828,
+   "femur_prior": 0.841,
+   "tibia_prior": 0.81,
+   "patella_prior": 0.826
+  },
+  {
+   "case": "z061_L",
+   "side": "left",
+   "condyle_width_mm": 82.0,
+   "orientation_correct": true,
+   "femur_true_scale": 0.703,
+   "tibia_true_scale": 0.598,
+   "patella_true_scale": 0.824,
+   "femur_prior": 0.675,
+   "tibia_prior": 0.536,
+   "patella_prior": 0.755
+  },
+  {
+   "case": "z061_R",
+   "side": "right",
+   "condyle_width_mm": 81.0,
+   "orientation_correct": true,
+   "femur_true_scale": 0.725,
+   "tibia_true_scale": 0.586,
+   "patella_true_scale": 0.883,
+   "femur_prior": 0.683,
+   "tibia_prior": 0.501,
+   "patella_prior": 0.751
+  },
+  {
+   "case": "z063_L",
+   "side": "left",
+   "condyle_width_mm": 84.0,
+   "orientation_correct": true,
+   "femur_true_scale": 0.78,
+   "tibia_true_scale": 0.749,
+   "patella_true_scale": 0.808,
+   "femur_prior": 0.772,
+   "tibia_prior": 0.738,
+   "patella_prior": 0.814
+  },
+  {
+   "case": "z066_L",
+   "side": "left",
+   "condyle_width_mm": 85.0,
+   "orientation_correct": true,
+   "femur_true_scale": 0.767,
+   "tibia_true_scale": 0.64,
+   "patella_true_scale": 0.835,
+   "femur_prior": 0.758,
+   "tibia_prior": 0.636,
+   "patella_prior": 0.832
+  },
+  {
+   "case": "z066_R",
+   "side": "right",
+   "condyle_width_mm": 85.0,
+   "orientation_correct": true,
+   "femur_true_scale": 0.749,
+   "tibia_true_scale": 0.637,
+   "patella_true_scale": 0.815,
+   "femur_prior": 0.739,
+   "tibia_prior": 0.631,
+   "patella_prior": 0.814
+  }
+ ]
+}

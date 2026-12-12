@@ -4,6 +4,7 @@ import express from "express";
 import { issueToken, requireAuth, requireRole, verifyPassword } from "./auth.js";
 import * as P from "./platformDb.js";
 import * as PC from "./patientCases.js";
+import * as RC from "./reconstruct.js";
 import { analyzeHistory } from "./intakeAI.js";
 import { buildSurgicalPlan, surgicalBrief } from "./surgicalKnowledge.js";
 
@@ -106,7 +107,16 @@ export function platformRouter() {
   r.get("/patients/:id", auth, wrap((req) => ({ case: PC.getPatientCase(req.user, req.params.id) })));
   const surgeonOnly = requireRole("surgeon");
   r.patch("/patients/:id", auth, surgeonOnly, wrap((req) => ({ case: PC.updatePatientCase(req.user, req.params.id, req.body || {}) })));
-  r.delete("/patients/:id", auth, wrap((req) => PC.deletePatientCase(req.user, req.params.id)));
+  r.delete("/patients/:id", auth, wrap((req) => { const out = PC.deletePatientCase(req.user, req.params.id); RC.deleteCaseFiles(req.params.id); return out; }));
+  // X-ray -> 3D (Hugging Face model service): start a background job, poll its status, fetch the STL files
+  r.post("/patients/:id/reconstruct", auth, surgeonOnly, wrap((req, res) => { res.status(202); return RC.startReconstruction(req.user, req.params.id, req.body || {}); }));
+  r.get("/patients/:id/reconstruct", auth, wrap((req) => RC.reconstructionStatus(req.user, req.params.id)));
+  r.get("/patients/:id/files/:name", auth, (req, res, next) => {
+    try {
+      const f = RC.getCaseFile(req.user, req.params.id, req.params.name);
+      res.set("Content-Type", f.mime).set("Cache-Control", "private, max-age=3600").send(Buffer.from(f.data));
+    } catch (e) { next(e); }
+  });
   r.post("/patients/:id/kit-request/cancel", auth, wrap((req) => ({ case: PC.cancelKitRequest(req.user, req.params.id) })));
   r.post("/patients/:id/analyze", auth, surgeonOnly, awrap(async (req) => {
     const c = PC.getPatientCase(req.user, req.params.id);

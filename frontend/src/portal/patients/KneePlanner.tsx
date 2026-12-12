@@ -6,6 +6,7 @@ import { CutPlane, FemoralComponent, MATERIALS, PatellaButton, TibialInsert, Tib
 import { cx, ErrorNote, fmtINR, Loading } from "../ui";
 import { AskAssistant } from "./AskAssistant";
 import { DEMO_RECON, demoUrl, loadCsv, type PatientCase } from "./data";
+import { reconOf, useCaseFileUrls } from "./recon";
 import { byId, KNEE_FAMILIES, pickKnee } from "./implants";
 
 type V3 = [number, number, number];
@@ -60,6 +61,8 @@ export function KneePlanner({ c, save, onNext, readOnly }: { c: PatientCase; sav
   const saved0 = c.plan?.knee;
   const pick = useMemo(() => pickKnee(c), [c]);
   const [k, setK] = useState<KneeCase | null>(null);
+  const ownKnee = reconOf(c)?.knee || null;
+  const ownUrls = useCaseFileUrls(c.id, ownKnee?.files);
   const [femRows, setFemRows] = useState<Record<string, Row[]>>({});
   const [trays, setTrays] = useState<Row[]>([]);
   const [inserts, setInserts] = useState<number[]>([7, 8, 9, 10, 11, 13, 15, 17]);
@@ -85,7 +88,7 @@ export function KneePlanner({ c, save, onNext, readOnly }: { c: PatientCase; sav
   useEffect(() => {
     Promise.all([fetch(demoUrl(`${DEMO_RECON.knee}.json`)).then((r) => r.json()), loadCsv("knee_femoral.csv"), loadCsv("knee_tibial.csv"), loadCsv("knee_compatibility_ouro.csv")])
       .then(([j, fr, tr, cp]) => {
-        setK(j);
+        setK(ownKnee?.meta || j);
         const byFam: Record<string, Row[]> = {};
         fr.filter((r) => r.ml_mm && r.ap_mm).forEach((r) => (byFam[r.family] ||= []).push({ size: r.size, ml: Number(r.ml_mm), ap: Number(r.ap_mm) }));
         setFemRows(byFam);
@@ -198,7 +201,7 @@ export function KneePlanner({ c, save, onNext, readOnly }: { c: PatientCase; sav
   }, [k, auto, femTable, trays, fem, tray, al, inserts, insert, patellas, patD, compat]);
 
   if (err) return <ErrorNote>{err}</ErrorNote>;
-  if (!k || !auto || !g) return <Loading label="Loading 3D knee…" />;
+  if (!k || !auto || !g || (ownKnee && !Object.keys(ownUrls).length)) return <Loading label="Loading 3D knee…" />;
 
   const runAuto = () => {
     let a = { ...auto.align };
@@ -274,7 +277,7 @@ export function KneePlanner({ c, save, onNext, readOnly }: { c: PatientCase; sav
   };
 
   const op = translucent ? 0.42 : 1;
-  const parts = (["femur", "tibia", "patella"] as const).map((n) => ({ key: n, url: demoUrl(k.parts[n]), color: BONE[n], label: n, visible: show[n], opacity: op }));
+  const parts = (["femur", "tibia", "patella"] as const).map((n) => ({ key: n, url: ownKnee ? ownUrls[k.parts[n]] : demoUrl(k.parts[n]), color: BONE[n], label: n, visible: show[n], opacity: op }));
   const sceneNodes = show.implants ? (
     <>
       <group position={g.pf} quaternion={g.qf}>
@@ -313,7 +316,7 @@ export function KneePlanner({ c, save, onNext, readOnly }: { c: PatientCase; sav
             <span className="h-2.5 w-2.5 rounded-full ring-1 ring-black/10" style={{ background: MATERIALS.pe.color }} /> Plastic insert / button
           </span>
           {show.cuts && <span className="rounded-md border border-white bg-white/85 px-2 py-1 text-[11.5px] text-ink-secondary shadow-sm"><span className="text-[#DC2626]">■</span> femur cut · <span className="text-[#2563EB]">■</span> tibia cut</span>}
-          <span className="ml-auto rounded-md border border-white bg-white/85 px-2 py-1 text-[11px] text-ink-muted shadow-sm">Demo reconstruction · {k.input_note}</span>
+          <span className="ml-auto rounded-md border border-white bg-white/85 px-2 py-1 text-[11px] text-ink-muted shadow-sm">{ownKnee ? "Built from this patient's front + side X-rays · approximate, demo-grade" : `Demo reconstruction · ${k.input_note}`}</span>
         </>
       }
     >

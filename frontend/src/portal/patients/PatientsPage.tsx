@@ -24,6 +24,7 @@ import { type Analysis, DEMO_RECON, demoUrl, type PatientCase, type XrayImage, r
 import { KneePlanner } from "./KneePlanner";
 import { HipPlanner } from "./HipPlanner";
 import { SurgeryPlan } from "./SurgeryPlan";
+import { BuildFrom3D, reconOf } from "./recon";
 
 // ---------------------------------------------------------------- list
 
@@ -455,7 +456,7 @@ function CaseWorkspace({ id }: { id: string }) {
         />
       )}
       {step === "review" && c.analysis && <ReviewStep key={c.updated_at} c={c} save={save} onCase={setC} onNext={() => setStep("xrays")} onBack={() => setStep("history")} />}
-      {step === "xrays" && <XrayStep c={c} save={save} pending={pendingImages} onNext={() => setStep("plan")} />}
+      {step === "xrays" && <XrayStep c={c} save={save} onCase={setC} pending={pendingImages} onNext={() => setStep("plan")} />}
       </fieldset>
       {step === "plan" && (c.anatomy === "knee" ? <KneePlanner c={c} save={save} readOnly={!isSurgeon} onNext={() => setStep("surgery")} /> : c.anatomy === "hip" ? <HipPlanner c={c} save={save} readOnly={!isSurgeon} onNext={() => setStep("surgery")} /> : <ErrorNote>Pick hip or knee in the AI review step first.</ErrorNote>)}
       {step === "surgery" && <SurgeryPlan c={c} onCase={setC} onBack={() => setStep("plan")} />}
@@ -733,7 +734,7 @@ function ReviewStep({ c, save, onCase, onNext, onBack }: { c: PatientCase; save:
 
 // ---------------------------------------------------------------- step 3: X-rays
 
-function XrayStep({ c, save, pending, onNext }: { c: PatientCase; save: (p: Partial<PatientCase>) => Promise<PatientCase>; pending: XrayImage[]; onNext: () => void }) {
+function XrayStep({ c, save, onCase, pending, onNext }: { c: PatientCase; save: (p: Partial<PatientCase>) => Promise<PatientCase>; onCase: (c: PatientCase) => void; pending: XrayImage[]; onNext: () => void }) {
   const pool = useMemo(() => {
     const all = [...(c.imaging.extra || []), ...pending];
     const seen = new Set<string>();
@@ -754,14 +755,21 @@ function XrayStep({ c, save, pending, onNext }: { c: PatientCase; save: (p: Part
     for (const i of imgs) (i.view === "lat" ? setLat : setAp)(i);
   };
   const joint = c.anatomy === "knee" ? "knee" : "hip";
+  const filmsChanged = ap?.dataUrl !== c.imaging.ap?.dataUrl || lat?.dataUrl !== c.imaging.lat?.dataUrl;
+  const keepStatus = (): PatientCase["status"] => (["intake", "analysed"].includes(c.status) ? "imaging" : c.status);
+  // Save the chosen films; a 3D model made from other films no longer belongs to this case.
+  const saveFilms = () => save({ imaging: { ap, lat, extra, ...(filmsChanged ? { recon: null } : {}) }, status: keepStatus() } as any);
   const next = async (useDemo = false) => {
     setBusy(true);
     const recon = joint === "knee" ? DEMO_RECON.knee : DEMO_RECON.pelvis;
     const demo = (v: "ap" | "lat"): XrayImage => ({ name: `Demo ${v.toUpperCase()} (simulated test X-ray)`, dataUrl: demoUrl(`${recon}_${v}.png`), view: v, from: "demo test case" });
-    await save({ imaging: { ap: useDemo ? demo("ap") : ap, lat: useDemo ? demo("lat") : lat, extra, reconstruction: recon }, status: "imaging" } as any);
+    if (useDemo) await save({ imaging: { ap: demo("ap"), lat: demo("lat"), extra, reconstruction: recon, recon: null }, status: keepStatus() } as any);
+    else await saveFilms();
     setBusy(false);
     onNext();
   };
+  const hasRecon = !!reconOf(c) && !filmsChanged;
+  const realFilms = !!ap?.dataUrl.startsWith("data:") && !!lat?.dataUrl.startsWith("data:");
   const slot = (v: "ap" | "lat", img: XrayImage | undefined, set: (i?: XrayImage) => void) => (
     <div className="rounded-xl border border-line bg-white p-3">
       <div className="mb-2 flex items-center justify-between">
@@ -816,6 +824,7 @@ function XrayStep({ c, save, pending, onNext }: { c: PatientCase; save: (p: Part
             </div>
           </Panel>
         )}
+        {ap && lat && realFilms && c.anatomy !== "unknown" && <BuildFrom3D c={c} ap={ap} lat={lat} saveFilms={saveFilms} onCase={onCase} />}
         <div className="flex justify-end gap-2">
           {!(ap && lat) && (
             <button className="btn btn-ghost btn-sm" onClick={() => next(true)}>
@@ -823,7 +832,7 @@ function XrayStep({ c, save, pending, onNext }: { c: PatientCase; save: (p: Part
             </button>
           )}
           <button className="btn btn-primary btn-sm" disabled={busy || !(ap && lat)} onClick={() => next()}>
-            Build 3D and size implants <ArrowRight className="h-4 w-4" />
+            {hasRecon ? "Continue with this patient's 3D" : "Continue to 3D plan"} <ArrowRight className="h-4 w-4" />
           </button>
         </div>
       </div>
@@ -834,8 +843,9 @@ function XrayStep({ c, save, pending, onNext }: { c: PatientCase; save: (p: Part
         </ul>
         <p className="mt-3">Both views are required: 3D cannot be built from one X-ray.</p>
         <p className="mt-2 text-[11.5px] text-ink-muted">
-          In this version the 3D model shown is a demo reconstruction made by our models from test X-rays; your uploaded films are stored with the case but not yet sent to the
-          reconstruction service.
+          {hasRecon
+            ? "3D built from these films. The planner will use it."
+            : "Mark a few points on the films and press Build 3D to make this patient's 3D model. Without it, the planner shows a demo reconstruction made from test X-rays."}
         </p>
       </AssistantCard>
     </div>

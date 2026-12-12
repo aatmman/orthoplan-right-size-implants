@@ -7,6 +7,7 @@ import { navigate } from "../router";
 import { cx, ErrorNote, Loading } from "../ui";
 import { AskAssistant } from "./AskAssistant";
 import { DEMO_RECON, demoUrl, loadCsv, type PatientCase } from "./data";
+import { reconOf, useCaseFileUrls } from "./recon";
 import { byId, CUP_FAMILIES, type Family, HEAD_FAMILIES, pickHip, STEM_FAMILIES } from "./implants";
 
 // The cup size is not measured on the pelvis: it comes from the femoral head measured on the 3D femur
@@ -27,6 +28,9 @@ export function HipPlanner({ c, save, onNext, readOnly }: { c: PatientCase; save
   const pick = useMemo(() => pickHip(c), [c]);
   const [femur, setFemur] = useState<any>(null);
   const [pelvis, setPelvis] = useState<any>(null);
+  const recon = reconOf(c);
+  const own = { femur: recon?.femur?.meta || null, pelvis: recon?.pelvis?.meta || null };
+  const ownUrls = useCaseFileUrls(c.id, [...(recon?.femur?.files || []), ...(recon?.pelvis?.files || [])]);
   const [stemCsv, setStemCsv] = useState<Record<string, string>[]>([]);
   const [cupCsv, setCupCsv] = useState<Record<string, string>[]>([]);
   const [widths, setWidths] = useState<Record<string, number>>({});
@@ -55,8 +59,8 @@ export function HipPlanner({ c, save, onNext, readOnly }: { c: PatientCase; save
   useEffect(() => {
     Promise.all([fetch(demoUrl(`${DEMO_RECON.femur}.json`)).then((r) => r.json()), fetch(demoUrl(`${DEMO_RECON.pelvis}.json`)).then((r) => r.json()), loadCsv("hip_stems.csv"), loadCsv("hip_cups_liners.csv"), loadCsv("implant_catalog.csv")])
       .then(([f, p, st, cp, cat]) => {
-        setFemur(f);
-        setPelvis(p);
+        setFemur(own.femur || f);
+        setPelvis(own.pelvis || p);
         setStemCsv(st);
         setCupCsv(cp);
         setWidths(Object.fromEntries(cat.filter((r) => r.size_label?.startsWith("SIGNATURE")).map((r) => [r.size_label.replace("SIGNATURE ", ""), Number(r.canal_width_mm)])));
@@ -167,7 +171,7 @@ export function HipPlanner({ c, save, onNext, readOnly }: { c: PatientCase; save
   }, [femur, pelvis, tables, auto, stem, cupRow, cup, al, neck, side, CF, neckOpts.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (err) return <ErrorNote>{err}</ErrorNote>;
-  if (!femur || !pelvis || !tables || !auto || !g || !cupRow) return <Loading label="Loading 3D hip…" />;
+  if (!femur || !pelvis || !tables || !auto || !g || !cupRow || ((own.femur || own.pelvis) && !Object.keys(ownUrls).length)) return <Loading label="Loading 3D hip…" />;
 
   const runAuto = () => {
     setAl(RULES);
@@ -188,6 +192,7 @@ export function HipPlanner({ c, save, onNext, readOnly }: { c: PatientCase; save
   const flags = c.analysis?.risk_flags || [];
   const m = femur.measurements;
   const notes: { tone: "good" | "warn" | "bad"; text: string }[] = [];
+  (femur.plausibility_warnings || []).forEach((t: string) => notes.push({ tone: "bad", text: `3D check: ${t}` }));
   if (SF.fixation === "cemented") notes.push({ tone: g.st.width <= m.canal_width_mm - 3.5 ? "good" : "warn", text: `Cemented stem ${stem}: about ${g.st.width.toFixed(0)} mm wide in a ${m.canal_width_mm.toFixed(1)} mm canal → ~${((m.canal_width_mm - g.st.width) / 2).toFixed(1)} mm cement each side (aim ≥ 2 mm).` });
   else notes.push({ tone: g.fill >= 80 ? "good" : "warn", text: `Stem ${stem}: about ${g.st.width.toFixed(0)} mm wide in a ${m.canal_width_mm.toFixed(1)} mm canal (${g.fill.toFixed(0)}% fill; aim 80–95% for press-fit). Widths per size are estimates until Orthovasive shares them.` });
   notes.push({ tone: Math.abs(g.legLength) <= 3 ? "good" : "warn", text: `Leg length ${g.legLength >= 0 ? "+" : ""}${g.legLength.toFixed(1)} mm, offset ${g.offsetChange >= 0 ? "+" : ""}${g.offsetChange.toFixed(1)} mm vs the native hip (head neck ${g.nAdj >= 0 ? "+" : ""}${g.nAdj} mm).` });
@@ -230,7 +235,9 @@ export function HipPlanner({ c, save, onNext, readOnly }: { c: PatientCase; save
   };
 
   const op = translucent ? 0.4 : 1;
-  const parts = view === "femur" ? [{ key: "femur", url: demoUrl(`${femur.case_id}.stl`), color: "#E9DFC9", label: "Femur", opacity: op }] : [{ key: "pelvis", url: demoUrl(`${pelvis.case_id}.stl`), color: "#E9DFC9", label: "Pelvis", opacity: op }];
+  const isOwn = view === "femur" ? !!own.femur : !!own.pelvis;
+  const meshUrl = (m: any, mine: boolean) => (mine ? ownUrls[`${m.case_id}.stl`] : demoUrl(`${m.case_id}.stl`));
+  const parts = view === "femur" ? [{ key: "femur", url: meshUrl(femur, !!own.femur), color: "#E9DFC9", label: "Femur", opacity: op }] : [{ key: "pelvis", url: meshUrl(pelvis, !!own.pelvis), color: "#E9DFC9", label: "Pelvis", opacity: op }];
   const scene = !showImpl ? null : view === "femur" ? (
     <group position={g.O} quaternion={g.q}>
       <HipStem length={g.st.length} offset={g.st.offset} neckAngle={NSA_DRAWN} distalWidth={g.st.width} material={SF.material} headD={head} headMaterial={HF.material} neckAdj={g.nAdj} />
@@ -310,7 +317,7 @@ export function HipPlanner({ c, save, onNext, readOnly }: { c: PatientCase; save
               <span className="flex items-center gap-1.5 rounded-md border border-white bg-white/85 px-2 py-1 text-[11.5px] text-ink-secondary shadow-sm">
                 <span className="h-2.5 w-2.5 rounded-full ring-1 ring-black/10" style={{ background: MATERIALS[HF.material].color }} /> {HF.name} {head} mm
               </span>
-              <span className="ml-auto rounded-md border border-white bg-white/85 px-2 py-1 text-[11px] text-ink-muted shadow-sm">Demo reconstruction · {view === "femur" ? "real hip films (femur model)" : pelvis.input_note}</span>
+              <span className="ml-auto rounded-md border border-white bg-white/85 px-2 py-1 text-[11px] text-ink-muted shadow-sm">{isOwn ? "Built from this patient's front + side X-rays · approximate, demo-grade" : `Demo reconstruction · ${view === "femur" ? "real hip films (femur model)" : pelvis.input_note}`}</span>
             </>
           }
         >

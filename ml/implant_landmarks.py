@@ -39,11 +39,11 @@ def axis_from_slices(V, z0, z1, step=4.0):
     return c, d
 
 
-def knee(case="sim_xray_biplanar_knee_019_l"):
-    j = json.loads((DIRS[0] / f"{case}.json").read_text())
-    F = trimesh.load(DIRS[0] / f"{case}_femur.stl").vertices
-    T = trimesh.load(DIRS[0] / f"{case}_tibia.stl").vertices
-    P = trimesh.load(DIRS[0] / f"{case}_patella.stl").vertices
+def knee(case="sim_xray_biplanar_knee_019_l", base=None):
+    j = json.loads((Path(base or DIRS[0]) / f"{case}.json").read_text())
+    F = trimesh.load(Path(base or DIRS[0]) / f"{case}_femur.stl").vertices
+    T = trimesh.load(Path(base or DIRS[0]) / f"{case}_tibia.stl").vertices
+    P = trimesh.load(Path(base or DIRS[0]) / f"{case}_patella.stl").vertices
     side = j["side"]
     msign = 1.0 if side == "left" else -1.0  # RAS: +x = patient's right = medial side of a LEFT knee
     fz0 = F[:, 2].min()
@@ -100,8 +100,8 @@ def knee(case="sim_xray_biplanar_knee_019_l"):
     return case, out
 
 
-def pelvis(case="sim_xray_biplanar_pelvis"):
-    m = trimesh.load(DIRS[0] / f"{case}.stl")
+def pelvis(case="sim_xray_biplanar_pelvis", base=None):
+    m = trimesh.load(Path(base or DIRS[0]) / f"{case}.stl")
     V = m.vertices
     tree = cKDTree(V)
     vg = m.voxelized(1.5).fill()
@@ -148,11 +148,11 @@ def pelvis(case="sim_xray_biplanar_pelvis"):
     return case, res
 
 
-def femur_hip(case="clinical_xray_biplanar_femur"):
+def femur_hip(case="clinical_xray_biplanar_femur", base=None):
     """Lesser trochanter tip (for the neck-cut height) on the femur used by the hip planner."""
-    j = json.loads((DIRS[0] / f"{case}.json").read_text())
+    j = json.loads((Path(base or DIRS[0]) / f"{case}.json").read_text())
     m = j["measurements"]
-    V = trimesh.load(DIRS[0] / f"{case}.stl").vertices
+    V = trimesh.load(Path(base or DIRS[0]) / f"{case}.stl").vertices
     H, S, E = (np.array(m[k]) for k in ("head_center", "shaft_axis_start", "shaft_axis_end"))
     u = (E - S) / np.linalg.norm(E - S)
     on_axis = lambda P: S + np.outer((P - S) @ u, u)

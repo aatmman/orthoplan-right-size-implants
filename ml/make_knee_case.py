@@ -40,12 +40,25 @@ def mesh(mask):
 def main(knee='019_L'):
     d = np.load(ROOT / f'ml/cache/knee/test/{knee}_00.npz')
     pred = np.load(ROOT / f'ml/out/knee/{knee}_pred.npz')['pred']
-    gt = d['msk']
     res = json.load(open(ROOT / 'ml/results_knee.json'))
     rec = next(c for c in res['cases'] if c['case'] == knee)
-    fem_t, tib_t = load_sizes()
     case = f'sim_xray_biplanar_knee_{knee.lower()}'
-    meshes = {n: mesh(pred == c) for c, n in NAMES.items()}
+    out = build_bundle(pred, d['ap'], d['lat'], case, 'left' if knee.endswith('_L') else 'right',
+                       [ROOT / 'data/precomputed', ROOT / 'frontend/public/demo-data'],
+                       input_note='simulated X-rays (DRRs) made from a held-out VSD cadaver CT; not real films',
+                       is_synthetic=True, gt=d['msk'], rec=rec)
+    print(case, out['measurements'], out['sizing']['femur_size'], out['sizing']['tibia_size'])
+
+
+def build_bundle(pred, ap_img, lat_img, case, side, out_dirs, *, input_note, is_synthetic, gt=None, rec=None, qa=None):
+    """pred: 128^3 PIR label volume (1 femur, 2 tibia, 3 patella), left-knee frame. Writes STLs, previews and JSON.
+    gt/rec are only known for simulated test knees (CT ground truth)."""
+    res = json.load(open(ROOT / 'ml/results_knee.json'))
+    fem_t, tib_t = load_sizes()
+    meshes = {n: mesh(pred == c) for c, n in NAMES.items() if (pred == c).any()}
+    if side == 'right':                     # network frame is a left knee; mirror back (x = patient right)
+        for m in meshes.values():
+            m.vertices[:, 0] *= -1; m.invert()
     # centre on the joint line (between femur bottom and tibia top)
     zf = meshes['femur'].vertices[:, 2].min(); zt = meshes['tibia'].vertices[:, 2].max()
     cx = np.r_[meshes['femur'].vertices, meshes['tibia'].vertices]
@@ -58,7 +71,7 @@ def main(knee='019_L'):
     fz = meshes['femur'].vertices[:, 2].min(); tz = meshes['tibia'].vertices[:, 2].max()
     landmarks = {'femur_distal_30mm': slab(meshes['femur'], fz, fz + 30), 'tibia_top_5_15mm': slab(meshes['tibia'], tz - 15, tz - 5),
                  'femur_lowest_z': round(float(fz), 1), 'tibia_top_z': round(float(tz), 1)}
-    dp, dg = dims(pred), dims(gt)
+    dp = dims(pred); dg = dims(gt) if gt is not None else None
     order_f = [r[0] for r in fem_t]; order_t = [r[0] for r in tib_t]
     f_size = nearest(fem_t, dp['femur_ap'], 2); t_size = nearest(tib_t, dp['tibia_ml'], 1)
     comp = {r['femur_size']: r for r in csv.DictReader(open(ROOT / 'data/orthovasive/knee_compatibility_ouro.csv'))}
@@ -73,22 +86,22 @@ def main(knee='019_L'):
     out = {
         'schema_version': '1.0', 'case_id': case, 'anatomy': 'knee', 'modality': 'biplanar_xray',
         'source_views': ['AP', 'Lateral'],
-        'input_note': 'simulated X-rays (DRRs) made from a held-out VSD cadaver CT; not real films',
+        'input_note': input_note,
         'model_name': 'AttentionUnet knee model (NAAMII xrayto3D design, trained on VSD, 96^3)',
         'units': 'mm', 'coordinate_frame': 'RAS (x=Right, y=Anterior, z=Superior), z=0 at joint line',
-        'side': 'left' if knee.endswith('_L') else 'right', 'is_synthetic': True,
+        'side': side, 'is_synthetic': is_synthetic,
         'labels': ['approximate, demo-grade', 'Decision-support prototype, not for clinical use'],
         'licence': 'Model and data derived from VSD (CC BY-NC-SA 4.0): non-commercial use only',
-        'parts': {n: f'{case}_{n}.stl' for n in NAMES.values()},
+        'parts': {n: f'{case}_{n}.stl' for n in meshes},
         'measurements': {
             'femur_ap_mm': dp['femur_ap'], 'femur_ml_mm': dp['femur_ml'],
             'tibia_ml_mm': dp['tibia_ml'], 'tibia_ap_mm': dp['tibia_ap'], 'patella_width_mm': pat_w,
         },
-        'ground_truth_from_ct': {'femur_ap_mm': dg['femur_ap'], 'femur_ml_mm': dg['femur_ml'],
-                                 'tibia_ml_mm': dg['tibia_ml'], 'tibia_ap_mm': dg['tibia_ap'],
-                                 'femur_size': rec['femur_size_true'], 'tibia_size': rec['tibia_size_true']},
+        'ground_truth_from_ct': ({'femur_ap_mm': dg['femur_ap'], 'femur_ml_mm': dg['femur_ml'],
+                                  'tibia_ml_mm': dg['tibia_ml'], 'tibia_ap_mm': dg['tibia_ap'],
+                                  'femur_size': rec['femur_size_true'], 'tibia_size': rec['tibia_size_true']} if dg and rec else None),
         'landmarks': landmarks,
-        'reconstruction_qa': {k: round(rec[k], 3) for k in rec if k.endswith('_dice')},
+        'reconstruction_qa': ({k: round(rec[k], 3) for k in rec if k.endswith('_dice')} if rec else (qa or {})),
         'sizing': {
             'system': 'Orthovasive OURO CR (cruciate-retaining)',
             'femur_size': f_size, 'femur_bracket': bracket(order_f, f_size),
@@ -113,15 +126,16 @@ def main(knee='019_L'):
                                'tibia_size_same': res['summary']['tibia_size_same'], 'tibia_size_within_1': res['summary']['tibia_size_within_1'],
                                'note': 'simulated X-rays from held-out cadaver CTs; real films will score lower'},
     }
-    for dst in (ROOT / 'data/precomputed', ROOT / 'frontend/public/demo-data'):
+    for dst in map(Path, out_dirs):
+        dst.mkdir(parents=True, exist_ok=True)
         for n, m in meshes.items():
             m.export(dst / f'{case}_{n}.stl')
-        for v in ('ap', 'lat'):
-            a = d[v].astype(np.float32); a = (a - a.min()) / (np.ptp(a) + 1e-6)
+        for v, img in (('ap', ap_img), ('lat', lat_img)):
+            a = np.asarray(img, np.float32); a = (a - a.min()) / (np.ptp(a) + 1e-6)
             Image.fromarray((a * 255).astype(np.uint8)).resize((256, 256)).save(dst / f'{case}_{v}.png')
         out['sha256'] = hashlib.sha256((dst / f'{case}_femur.stl').read_bytes()).hexdigest()
         json.dump(out, open(dst / f'{case}.json', 'w'), indent=1)
-    print(case, out['measurements'], f_size, t_size, {n: len(m.faces) for n, m in meshes.items()})
+    return out
 
 
 if __name__ == '__main__':
