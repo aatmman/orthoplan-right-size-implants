@@ -12,6 +12,10 @@ CREATE TABLE IF NOT EXISTS patient_cases (
   imaging_json TEXT NOT NULL DEFAULT '{}', plan_json TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_pc_org ON patient_cases(org_id, updated_at);
 `);
+// kind: "patient" = full case (history -> AI review -> X-rays -> plan -> kit);
+//       "study"   = quick 3D study (X-rays -> 3D -> implant fit), no history needed.
+try { db.exec("ALTER TABLE patient_cases ADD COLUMN kind TEXT NOT NULL DEFAULT 'patient'"); } catch { /* already there */ }
+const KINDS = ["patient", "study"];
 
 const STATUSES = ["intake", "analysed", "imaging", "planned", "kit_requested"];
 const now = () => new Date().toISOString();
@@ -23,7 +27,7 @@ function row(r) {
     id: r.id, patient_ref: r.patient_ref, age: r.age, sex: r.sex, side: r.side, anatomy: r.anatomy, procedure: r.procedure,
     status: r.status, history_text: r.history_text, files: parse(r.files_json, []), analysis: parse(r.analysis_json, null),
     imaging: parse(r.imaging_json, {}), plan: parse(r.plan_json, null), created_at: r.created_at, updated_at: r.updated_at,
-    surgeon_id: r.surgeon_id,
+    surgeon_id: r.surgeon_id, kind: r.kind || "patient",
   };
 }
 
@@ -31,9 +35,10 @@ function guard(user) {
   if (!["surgeon", "hospital_ops"].includes(user.role)) throw httpError(403, "Patient cases are for hospital users.");
 }
 
-export function listPatientCases(user) {
+export function listPatientCases(user, kind = "patient") {
   guard(user);
-  return db.prepare(`SELECT * FROM patient_cases WHERE org_id = ? ORDER BY updated_at DESC LIMIT 200`).all(user.org_id)
+  const k = KINDS.includes(kind) ? kind : "patient";
+  return db.prepare(`SELECT * FROM patient_cases WHERE org_id = ? AND COALESCE(kind, 'patient') = ? ORDER BY updated_at DESC LIMIT 200`).all(user.org_id, k)
     .map(row).map(({ history_text, imaging, ...r }) => ({ ...r, has_ap: !!imaging.ap, has_lat: !!imaging.lat }));
 }
 
@@ -46,15 +51,16 @@ export function getPatientCase(user, id) {
 
 export function createPatientCase(user, body = {}) {
   if (user.role !== "surgeon") throw httpError(403, "Only surgeons create patient cases.");
-  const ref = String(body.patient_ref || "").trim();
+  const kind = body.kind === "study" ? "study" : "patient";
+  const ref = String(body.patient_ref || "").trim() || (kind === "study" ? `3D study ${new Date().toISOString().slice(0, 10)}` : "");
   if (!ref) throw httpError(400, "Add a patient ID or initials.");
   const n = db.prepare(`SELECT MAX(CAST(SUBSTR(id, 4) AS INTEGER)) AS m FROM patient_cases`).get().m;
   const id = `PC-${Math.max(1000, n || 0) + 1}`;
   const t = now();
-  db.prepare(`INSERT INTO patient_cases (id, org_id, surgeon_id, patient_ref, age, sex, side, anatomy, history_text, files_json, created_at, updated_at)
-              VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
+  db.prepare(`INSERT INTO patient_cases (id, org_id, surgeon_id, patient_ref, age, sex, side, anatomy, history_text, files_json, created_at, updated_at, kind)
+              VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`)
     .run(id, user.org_id, user.id, ref.slice(0, 40), Number(body.age) || null, String(body.sex || ""), String(body.side || ""),
-      String(body.anatomy || "unknown"), String(body.history_text || "").slice(0, 60000), JSON.stringify(body.files || []), t, t);
+      String(body.anatomy || "unknown"), String(body.history_text || "").slice(0, 60000), JSON.stringify(body.files || []), t, t, kind);
   return getPatientCase(user, id);
 }
 
@@ -72,13 +78,15 @@ export function updatePatientCase(user, id, patch = {}) {
   if (patch.imaging !== undefined) next.imaging = { ...cur.imaging, ...patch.imaging };
   if (patch.plan !== undefined) next.plan = { ...(cur.plan || {}), ...patch.plan };
   if (patch.status !== undefined && STATUSES.includes(patch.status)) next.status = patch.status;
+  // a quick 3D study can be turned into a full patient case (not the other way: that would hide a patient)
+  if (patch.kind === "patient") next.kind = "patient";
   const size = JSON.stringify(next.imaging).length;
   if (size > 8_000_000) throw httpError(413, "X-ray images are too large. Use smaller files.");
   db.prepare(`UPDATE patient_cases SET patient_ref=?, age=?, sex=?, side=?, anatomy=?, procedure=?, status=?, history_text=?, files_json=?,
-              analysis_json=?, imaging_json=?, plan_json=?, updated_at=? WHERE id=? AND org_id=?`)
+              analysis_json=?, imaging_json=?, plan_json=?, updated_at=?, kind=? WHERE id=? AND org_id=?`)
     .run(next.patient_ref, next.age, next.sex, next.side, next.anatomy, next.procedure, next.status, next.history_text,
       JSON.stringify(next.files || []), next.analysis ? JSON.stringify(next.analysis) : null, JSON.stringify(next.imaging || {}),
-      next.plan ? JSON.stringify(next.plan) : null, now(), id, user.org_id);
+      next.plan ? JSON.stringify(next.plan) : null, now(), next.kind || "patient", id, user.org_id);
   return getPatientCase(user, id);
 }
 

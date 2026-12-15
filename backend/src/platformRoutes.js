@@ -102,13 +102,14 @@ export function platformRouter() {
 
   // ---- patient cases (history -> AI analysis -> X-rays -> plan)
   const awrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).then((out) => out !== undefined && res.json(out)).catch(next);
-  r.get("/patients", auth, wrap((req) => ({ cases: PC.listPatientCases(req.user) })));
+  r.get("/patients", auth, wrap((req) => ({ cases: PC.listPatientCases(req.user, String(req.query.kind || "patient")) })));
   r.post("/patients", auth, wrap((req, res) => { res.status(201); return { case: PC.createPatientCase(req.user, req.body || {}) }; }));
   r.get("/patients/:id", auth, wrap((req) => ({ case: PC.getPatientCase(req.user, req.params.id) })));
   const surgeonOnly = requireRole("surgeon");
   r.patch("/patients/:id", auth, surgeonOnly, wrap((req) => ({ case: PC.updatePatientCase(req.user, req.params.id, req.body || {}) })));
   r.delete("/patients/:id", auth, wrap((req) => { const out = PC.deletePatientCase(req.user, req.params.id); RC.deleteCaseFiles(req.params.id); return out; }));
   // X-ray -> 3D (Hugging Face model service): start a background job, poll its status, fetch the STL files
+  r.post("/xray/detect", auth, awrap((req) => RC.detectXray(req.body?.dataUrl)));
   r.post("/patients/:id/reconstruct", auth, surgeonOnly, wrap((req, res) => { res.status(202); return RC.startReconstruction(req.user, req.params.id, req.body || {}); }));
   r.get("/patients/:id/reconstruct", auth, wrap((req) => RC.reconstructionStatus(req.user, req.params.id)));
   r.get("/patients/:id/files/:name", auth, (req, res, next) => {

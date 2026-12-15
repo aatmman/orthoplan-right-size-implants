@@ -1,4 +1,4 @@
-"""OrthoPlan X-ray to 3D service (Hugging Face Space).
+"""OrthoPlan X-ray to 3D service (runs on our own server, e.g. the Oracle Cloud free VM; see docs/MODEL_SERVER_GUIDE.md).
 
 Takes a front (AP) and a side (lateral) X-ray of the same patient plus a few marks made by the user, and returns
 the 3D bone as STL files with the measurements and landmarks the OrthoPlan planners use.
@@ -79,7 +79,7 @@ def _files(out_dir: Path, names):
 
 @app.get("/")
 def root():
-    return {"service": "OrthoPlan X-ray to 3D", "status": "ok", "endpoints": ["/health", "POST /reconstruct"],
+    return {"service": "OrthoPlan X-ray to 3D", "status": "ok", "endpoints": ["/health", "POST /reconstruct", "POST /classify"],
             "notice": BIPLANAR, "disclaimer": DISCLAIMER}
 
 
@@ -87,6 +87,41 @@ def root():
 def health():
     return {"status": "ok", "kinds": ["femur", "pelvis", "knee"], "busy": LOCK.locked(),
             "threads": torch.get_num_threads(), "notice": BIPLANAR, "disclaimer": DISCLAIMER}
+
+
+_CLASSIFIER = None
+
+
+def _classifier():
+    """Small CNN: hip vs knee, front vs side (ml/xray_classifier.py). Loaded on first use."""
+    global _CLASSIFIER
+    if _CLASSIFIER is None:
+        from ml import xray_classifier as XC
+        net, classes = XC.load_model(ROOT / "ml" / "models" / "xray_view_classifier.pt")
+        _CLASSIFIER = (XC, net, classes)
+    return _CLASSIFIER
+
+
+@app.post("/classify")
+async def classify(image: UploadFile = File(...), x_api_key: str | None = Header(default=None)):
+    """What does this one X-ray show? Returns joint (hip/knee) and view (ap/lat) with probabilities.
+    Used only to suggest the planning path; the surgeon confirms. It does not build anything in 3D."""
+    if API_KEY and x_api_key != API_KEY:
+        raise HTTPException(401, "Wrong or missing API key.")
+    data = await image.read()
+    if not data:
+        raise HTTPException(400, "Empty image.")
+    if len(data) > 15_000_000:
+        raise HTTPException(413, "Image too large (max 15 MB).")
+    import io
+    XC, net, classes = _classifier()
+    try:
+        img = XC.load_film(io.BytesIO(data))
+    except Exception:
+        raise HTTPException(400, "Could not read this image. Use PNG or JPEG.")
+    with torch.no_grad():
+        r = XC.predict_array(net, classes, img)
+    return {**r, "note": "Suggestion from a small image classifier trained on simulated X-rays; please confirm.", "disclaimer": DISCLAIMER}
 
 
 @app.post("/reconstruct")
@@ -103,37 +138,53 @@ async def reconstruct(
 ):
     if API_KEY and x_api_key != API_KEY:
         raise HTTPException(401, "Wrong or missing API key.")
-    kind = kind.lower()
-    if kind not in ("femur", "pelvis", "knee"):
+    ap_data, lat_data = await ap.read(), await lat.read()
+    validate(kind, ap_data, lat_data, marks, side)
+    if not LOCK.acquire(timeout=240):
+        raise HTTPException(503, "The 3D service is busy. Try again in a minute.")
+    try:
+        from starlette.concurrency import run_in_threadpool
+        return await run_in_threadpool(run_job, kind, ap_data, lat_data, marks, side, case_id, ap_mm_px, lat_mm_px)
+    finally:
+        LOCK.release()
+
+
+def validate(kind, ap_data, lat_data, marks, side):
+    """Cheap checks before any model runs (raises HTTPException with a plain-language message)."""
+    if str(kind).lower() not in ("femur", "pelvis", "knee"):
         raise HTTPException(400, "kind must be femur, pelvis or knee.")
     if side not in ("left", "right"):
         raise HTTPException(400, "side must be left or right.")
     try:
-        mk = json.loads(marks or "{}")
+        json.loads(marks or "{}")
     except json.JSONDecodeError:
         raise HTTPException(400, "marks must be JSON.")
-    case_id = "".join(ch for ch in case_id if ch.isalnum() or ch in "-_")[:60] or "recon"
-    s_ap, s_lat = _opt(ap_mm_px), _opt(lat_mm_px)
+    for data in (ap_data, lat_data):
+        if not data:
+            raise HTTPException(400, "Both X-ray files are required (front and side).")
+        if len(data) > 15_000_000:
+            raise HTTPException(413, "X-ray file too large (max 15 MB).")
 
+
+def run_job(kind, ap_data: bytes, lat_data: bytes, marks="{}", side="left", case_id="recon", ap_mm_px="", lat_mm_px=""):
+    """One reconstruction (called by the REST endpoint above)."""
+    from PIL import Image
+    import io
+    kind = str(kind).lower()
+    validate(kind, ap_data, lat_data, marks, side)
+    mk = json.loads(marks or "{}")
+    case_id = "".join(ch for ch in str(case_id) if ch.isalnum() or ch in "-_")[:60] or "recon"
+    s_ap, s_lat = _opt(ap_mm_px), _opt(lat_mm_px)
     with tempfile.TemporaryDirectory() as td:
         td = Path(td)
         ap_path, lat_path = td / "in_ap.png", td / "in_lat.png"
-        for up, dst in ((ap, ap_path), (lat, lat_path)):
-            data = await up.read()
-            if not data:
-                raise HTTPException(400, "Both X-ray files are required (front and side).")
-            if len(data) > 15_000_000:
-                raise HTTPException(413, "X-ray file too large (max 15 MB).")
-            from PIL import Image
-            import io
+        for data, dst in ((ap_data, ap_path), (lat_data, lat_path)):
             try:
                 Image.open(io.BytesIO(data)).convert("L").save(dst)
             except Exception:
                 raise HTTPException(400, "Could not read an X-ray image. Use PNG or JPG.")
         out = td / "out"
         t0 = time.time()
-        if not LOCK.acquire(timeout=240):
-            raise HTTPException(503, "The 3D service is busy. Try again in a minute.")
         try:
             if kind == "femur":
                 result = _femur(ap_path, lat_path, mk, side, case_id, s_ap, s_lat, out)
@@ -146,10 +197,9 @@ async def reconstruct(
         except (ValueError, RuntimeError, AssertionError) as e:
             traceback.print_exc()
             raise HTTPException(422, f"Could not build 3D from these films: {e}")
-        finally:
-            LOCK.release()
         result["meta"] = _clean(result["meta"])
         result["seconds"] = round(time.time() - t0, 1)
+        result["device"] = "cuda" if torch.cuda.is_available() else "cpu"
         result["notice"], result["disclaimer"] = BIPLANAR, DISCLAIMER
         return result
 

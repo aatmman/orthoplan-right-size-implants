@@ -211,13 +211,24 @@ function loft(levels: { z: number; ml: number; ap: number; cx: number }[]) {
  * +x towards the head (medial). Neck at `neckAngle` to the shaft; head centre at horizontal distance
  * `offset` from the axis (+ head neck-length adjustment).
  */
-export function HipStem({ length, offset, neckAngle, distalWidth, material, headD, headMaterial, neckAdj = 0, opacity = 1 }: { length: number; offset: number; neckAngle: number; distalWidth: number; material: MaterialKey; headD: number; headMaterial: MaterialKey; neckAdj?: number; opacity?: number }) {
+/** Stem body cross-section at fraction f (0 = shoulder, 1 = tip) of its length: centre shift towards the head (cx), ML and AP width. */
+/** Proximal (shoulder) width ÷ distal width of the drawn stem. Orthovasive does not publish stem widths: estimate. */
+export const STEM_FLARE = 2.2;
+
+export function stemSection(f: number, length: number, distalWidth: number) {
+  const prox = distalWidth * STEM_FLARE;
+  const w = prox + (distalWidth - prox) * Math.min(1, f / 0.55) ** 0.8;
+  const tip = f > 0.8 ? 1 - 0.3 * ((f - 0.8) / 0.2) : 1;
+  return { z: -f * length, ml: (f >= 0.55 ? distalWidth + (1 - f) * 2 : w) * tip, ap: ((f >= 0.55 ? distalWidth * 0.9 : w * 0.55) + 2) * tip, cx: f >= 0.55 ? 0 : ((w - distalWidth) / 2) * 0.8 };
+}
+
+export function HipStem({ length, offset, neckAngle, distalWidth, material, headD, headMaterial, neckAdj = 0, opacity = 1, headLift = 0 }: { length: number; offset: number; neckAngle: number; distalWidth: number; material: MaterialKey; headD: number; headMaterial: MaterialKey; neckAdj?: number; opacity?: number; headLift?: number }) {
   const beta = ((180 - neckAngle) * Math.PI) / 180;
   const dir = new THREE.Vector3(Math.sin(beta), 0, Math.cos(beta));
   const t = offset / Math.sin(beta) + neckAdj;
-  const head = dir.clone().multiplyScalar(t);
+  const head = dir.clone().multiplyScalar(t + headLift);
   const geom = useMemo(() => {
-    const prox = distalWidth * 2.4;
+    const prox = distalWidth * STEM_FLARE;
     const levels = [0, 0.12, 0.3, 0.55, 0.8, 1].map((f) => {
       const w = prox + (distalWidth - prox) * Math.min(1, f / 0.55) ** 0.8;
       return { z: -f * length, ml: f >= 0.55 ? distalWidth + (1 - f) * 2 : w, ap: (f >= 0.55 ? distalWidth * 0.9 : w * 0.55) + 2, cx: f >= 0.55 ? 0 : ((w - distalWidth) / 2) * 0.8 };

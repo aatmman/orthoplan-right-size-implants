@@ -17,3 +17,4 @@ data/platform.db*
 data/.jwt_secret
 .DS_Store
 ml/xray_inputs/
+logs/

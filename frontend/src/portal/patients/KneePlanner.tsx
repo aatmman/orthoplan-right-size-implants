@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
 import * as THREE from "three";
-import { ArrowRight, CheckCircle2, ChevronDown, Eye, EyeOff, Loader2, Maximize2, Minimize2, RotateCcw, Save, Sparkles, Wand2 } from "lucide-react";
-import { AnatomyViewer3D, type ViewPreset } from "../../components/AnatomyViewer3D";
+import { ArrowRight, CheckCircle2, ChevronDown, Compass, Loader2, RotateCcw, Save, Sparkles, Wand2 } from "lucide-react";
+import { AnatomyViewer3D, exportViewerPng, type BoneDisplay, type Section, type ViewPreset } from "../../components/AnatomyViewer3D";
 import { CutPlane, FemoralComponent, MATERIALS, PatellaButton, TibialInsert, TibialTray } from "../../components/ImplantMeshes";
+import { AxisLine, Callout, FIT, FitLegend, FitStatus, MetricsBar, PartCard, SavedVersions, useBonePositions, useFullscreenKeys, useTour, ViewerCorner, ViewerToolbar, type Metric, type PartInfo, type PlanVersion, type Tone } from "../../components/PlannerKit";
 import { cx, ErrorNote, fmtINR, Loading } from "../ui";
 import { AskAssistant } from "./AskAssistant";
 import { DEMO_RECON, demoUrl, loadCsv, type PatientCase } from "./data";
@@ -57,7 +58,7 @@ function frame(R: THREE.Matrix4) {
   return { ex, ey, ez };
 }
 
-export function KneePlanner({ c, save, onNext, readOnly }: { c: PatientCase; save: (p: Partial<PatientCase>) => Promise<PatientCase>; onNext?: () => void; readOnly?: boolean }) {
+export function KneePlanner({ c, save, onNext, readOnly, nextLabel }: { c: PatientCase; save: (p: Partial<PatientCase>) => Promise<PatientCase>; onNext?: () => void; readOnly?: boolean; nextLabel?: string }) {
   const saved0 = c.plan?.knee;
   const pick = useMemo(() => pickKnee(c), [c]);
   const [k, setK] = useState<KneeCase | null>(null);
@@ -76,8 +77,13 @@ export function KneePlanner({ c, save, onNext, readOnly }: { c: PatientCase; sav
   const [patella, setPatella] = useState<boolean>(saved0?.patella ?? true);
   const [patD, setPatD] = useState<number>(saved0?.patella_mm || 0);
   const [al, setAl] = useState<Align>(saved0?.align || { ...RULES, slope: RULES.slopeCR });
-  const [show, setShow] = useState({ femur: true, tibia: true, patella: true, implants: true, cuts: false });
-  const [translucent, setTranslucent] = useState(true);
+  const [show, setShow] = useState({ femur: true, tibia: true, patella: true, implants: true, cuts: false, fit: false, labels: true, axes: false });
+  const [display, setDisplay] = useState<BoneDisplay>("see");
+  const [section, setSection] = useState<Section>({ axis: "coronal", pct: 0 });
+  const [explode, setExplode] = useState(0);
+  const [resetKey, setResetKey] = useState(0);
+  const [hidePanel, setHidePanel] = useState(false);
+  const [sel, setSel] = useState<string | null>(null);
   const [preset, setPreset] = useState<ViewPreset>("iso");
   const [full, setFull] = useState(false);
   const [openAlign, setOpenAlign] = useState(true);
@@ -100,15 +106,7 @@ export function KneePlanner({ c, save, onNext, readOnly }: { c: PatientCase; sav
       })
       .catch(() => setErr("Could not load the knee reconstruction."));
   }, []);
-  useEffect(() => {
-    const on = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.tagName === "INPUT") return;
-      if (e.key === "f" || e.key === "F") setFull((x) => !x);
-      if (e.key === "Escape") setFull(false);
-    };
-    window.addEventListener("keydown", on);
-    return () => window.removeEventListener("keydown", on);
-  }, []);
+  useFullscreenKeys(setFull);
 
   const femTable = femRows[fam.sizeTable || ""] || femRows["OURO CR (CoCrMo, TiNbN coated)"] || [];
 
@@ -200,6 +198,75 @@ export function KneePlanner({ c, save, onNext, readOnly }: { c: PatientCase; sav
     };
   }, [k, auto, femTable, trays, fem, tray, al, inserts, insert, patellas, patD, compat]);
 
+  // ---- fit map: purple = bone the saw takes off with this plan
+  const boneUrl = (n: "femur" | "tibia" | "patella") => (k ? (ownKnee ? ownUrls[k.parts[n]] : demoUrl(k.parts[n])) : undefined);
+  const femPos = useBonePositions(boneUrl("femur"));
+  const tibPos = useBonePositions(boneUrl("tibia"));
+  const patPos = useBonePositions(boneUrl("patella"));
+  const heats = useMemo(() => {
+    if (!g || !k) return null;
+    const paint = (pos: ArrayLike<number> | null, cut: (x: number, y: number, z: number) => boolean) => {
+      if (!pos) return null;
+      const nv = pos.length / 3;
+      const col = new Float32Array(nv * 3);
+      let removed = 0;
+      for (let i = 0; i < nv; i++) {
+        const c = cut(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]) ? (removed++, FIT.removed) : FIT.bone;
+        col[3 * i] = c.r;
+        col[3 * i + 1] = c.g;
+        col[3 * i + 2] = c.b;
+      }
+      return { col, removed };
+    };
+    const { pf, f, fr, pt, t, tr } = g;
+    const femur = paint(femPos, (x, y, z) => {
+      const dx = x - pf.x, dy = y - pf.y, dz = z - pf.z;
+      const lx = dx * f.ex.x + dy * f.ex.y + dz * f.ex.z;
+      const ly = dx * f.ey.x + dy * f.ey.y + dz * f.ey.z;
+      const lz = dx * f.ez.x + dy * f.ez.y + dz * f.ez.z;
+      if (Math.abs(lx) > fr.ml / 2 + 4 || lz < -25) return false;
+      return lz < DISTAL_T || (ly < POST_T && lz < 40) || (ly > fr.ap - ANT_T && lz < 50);
+    });
+    const tibia = paint(tibPos, (x, y, z) => {
+      const dx = x - pt.x, dy = y - pt.y, dz = z - pt.z;
+      const lz = dx * t.ez.x + dy * t.ez.y + dz * t.ez.z;
+      return lz > 0 && lz < 25 && Math.abs(dx * t.ex.x + dy * t.ex.y + dz * t.ex.z) < tr.ml / 2 + 8 && Math.abs(dx * t.ey.x + dy * t.ey.y + dz * t.ey.z) < tr.ap / 2 + 8;
+    });
+    const cutY = k.auto_align.patella.posterior_point[1] + g.pat.h;
+    const pat = patella ? paint(patPos, (_x, y) => y < cutY) : null;
+    return { femur, tibia, patella: pat };
+  }, [g, k, femPos, tibPos, patPos, patella]);
+  const heatFn = useMemo(
+    () => ({
+      femur: heats?.femur ? () => heats.femur!.col : null,
+      tibia: heats?.tibia ? () => heats.tibia!.col : null,
+      patella: heats?.patella ? () => heats.patella!.col : null,
+    }),
+    [heats],
+  );
+
+  // ---- clickable parts + guided tour
+  const partInfo = useMemo<Record<string, PartInfo>>(() => {
+    if (!g || !k) return {};
+    const famShort = fam.name.split(" (")[0];
+    return {
+      femur: { id: "femur", preset: "ap", title: "Femur — 3D from two X-rays", lines: [ownKnee ? "Built from this patient's front + side X-rays." : `Demo knee: ${k.input_note}.`, `Front-back depth ${k.measurements.femur_ap_mm} mm picks the femoral part size.`, `Knee model test Dice: femur ${k.accuracy_reference.dice.femur ?? "—"} (simulated films).`] },
+      tibia: { id: "tibia", preset: "ap", title: "Tibia — 3D from two X-rays", lines: [`Side-to-side width ${k.measurements.tibia_ml_mm} mm picks the tray.`, `Knee model test Dice: tibia ${k.accuracy_reference.dice.tibia ?? "—"} (simulated films).`] },
+      patella: { id: "patella", preset: "lat", title: "Kneecap", lines: [`Thickness ${k.auto_align.patella.thickness_mm.toFixed(1)} mm${patella ? `; cut ${g.pat.h} mm leaves ${g.patRemain.toFixed(1)} mm (aim ≥ 12 mm)` : " (not resurfaced)"}.`] },
+      femcomp: { id: "femcomp", preset: "iso", title: `${famShort} femoral part · size ${fem}`, lines: [`${fam.materialText}, ${fam.fixation}, ${fam.ps ? "posterior-stabilised" : "cruciate-retaining"}.`, `${g.fr.ap} mm front-back, ${g.fr.ml} mm side-to-side (catalogue).`, `Valgus ${al.valgus}°, outward rotation ${al.extRot}°.`] },
+      tray: { id: "tray", preset: "axial", title: `Tibial tray · size ${tray}`, lines: [`${g.tr.ml} × ${g.tr.ap} mm (catalogue).`, `Overhang side-to-side ${g.fit.tibiaML > 0 ? "+" : ""}${g.fit.tibiaML.toFixed(1)} mm (aim ≤ 0).`, `Pointing at the medial third of the tubercle (rotation ${al.trayRot}°).`, g.compatible ? `Valid pair with femur ${fem}.` : `Does not pair with femur ${fem}.`] },
+      insert: { id: "insert", preset: "lat", title: `Insert · ${g.ins} mm`, lines: [`Tray + plastic thickness. Suggested ${g.sugInsert} mm = bone off the higher plateau (${g.tibHi.toFixed(1)} mm).`, "Final choice after trial balancing (ligaments are not modelled)."] },
+      ...(patella ? { button: { id: "button", preset: "lat", title: `Kneecap button · ${g.pat.d} mm`, lines: [`Plastic, ${g.pat.h} mm high.`, `Leaves ${g.patRemain.toFixed(1)} mm of kneecap.`] } } : {}),
+      cuts: { id: "cuts", preset: "ap", title: "Bone cuts", lines: [`Distal femur: medial ${g.cuts.distalMed.toFixed(1)} · lateral ${g.cuts.distalLat.toFixed(1)} mm.`, `Tibia: ${g.hiName} ${g.tibHi.toFixed(1)} mm below the higher plateau.`, "Purple on the fit map = bone removed by these cuts."] },
+    };
+  }, [g, k, fam, fem, tray, al, patella, ownKnee]);
+  const tourSteps = useMemo(() => ["femur", "tibia", "cuts", "femcomp", "tray", "insert", "patella", "button"].map((x) => partInfo[x]).filter(Boolean), [partInfo]);
+  const tour = useTour(tourSteps, (p) => {
+    if (p.preset) setPreset(p.preset);
+    if (p.id === "cuts") setShow((s) => ({ ...s, cuts: true, fit: true }));
+    setSel(null);
+  });
+
   if (err) return <ErrorNote>{err}</ErrorNote>;
   if (!k || !auto || !g || (ownKnee && !Object.keys(ownUrls).length)) return <Loading label="Loading 3D knee…" />;
 
@@ -260,53 +327,120 @@ export function KneePlanner({ c, save, onNext, readOnly }: { c: PatientCase; sav
     assumed_thickness_mm: { femur_distal: DISTAL_T, femur_posterior: POST_T, femur_anterior: ANT_T, tray: TRAY_T },
   };
 
+  const history: PlanVersion[] = (saved0?.history as PlanVersion[]) || [];
   const savePlan = async () => {
     setSaving(true);
+    const prev: PlanVersion[] = saved0
+      ? [{ saved_at: saved0.saved_at, summary: `${String(saved0.family_name || "").split(" (")[0]} ${saved0.femur} / Tray ${saved0.tray} · ${saved0.insert_mm} mm`, data: { family: saved0.family, femur: saved0.femur, tray: saved0.tray, insert_mm: saved0.insert_mm, patella: saved0.patella, patella_mm: saved0.patella_mm, align: saved0.align } }, ...history].slice(0, 5)
+      : [];
     await save({
       status: c.plan?.kit_request ? "kit_requested" : "planned",
       plan: { brief: null,
         knee: {
           family, family_name: fam.name, material: fam.materialText, fixation: fam.fixation, femur: fem, tray, insert_mm: g.ins, patella, patella_mm: g.pat.d,
           kit_femur: kitFem, kit_tray: kitTray, kit_inserts: kitIns, kit_value_inr: Math.round(kitValue), full_tray_value_inr: Math.round(fullValue),
-          align: al, numbers, recon_case: k.case_id, saved_at: new Date().toISOString(),
+          align: al, numbers, recon_case: k.case_id, saved_at: new Date().toISOString(), history: prev,
         },
       },
     } as any);
     setSaving(false);
     setSaved(true);
   };
+  const loadVersion = (vv: PlanVersion) => {
+    const d = vv.data;
+    if (d.family) setFamily(d.family);
+    if (d.femur) setFem(d.femur);
+    if (d.tray) setTray(d.tray);
+    setInsert(d.insert_mm || 0);
+    if (d.patella != null) setPatella(d.patella);
+    if (d.patella_mm) setPatD(d.patella_mm);
+    if (d.align) setAl(d.align);
+    setSaved(false);
+  };
+  const tn = (ok: boolean, warn: boolean): Tone => (ok ? "good" : warn ? "warn" : "bad");
+  const notch = Math.max(0, g.cuts.anterior);
+  const gapDiff = Math.abs(g.extGap - g.flexGap);
+  const metrics: Metric[] = [
+    { label: "Front notch", value: notch > 0.05 ? `${notch.toFixed(1)} mm` : "none", tone: tn(notch <= 0.5, notch <= 2), hint: "saw into the shaft front" },
+    { label: "Tray overhang", value: g.fit.tibiaML > 0 ? `+${g.fit.tibiaML.toFixed(1)} mm` : "none", tone: tn(g.fit.tibiaML <= 0.5, g.fit.tibiaML <= 2), hint: "side-to-side, aim ≤ 0" },
+    { label: "Gap balance", value: `${gapDiff.toFixed(1)} mm`, tone: tn(gapDiff <= 2, gapDiff <= 3), hint: "straight vs bent, bone only" },
+    { label: "Joint line", value: `${g.jointLine > 0 ? "+" : ""}${g.jointLine.toFixed(1)} mm`, tone: tn(Math.abs(g.jointLine) <= 2, Math.abs(g.jointLine) <= 4), hint: "aim within ±2 mm" },
+    ...(patella ? [{ label: "Kneecap left", value: `${g.patRemain.toFixed(1)} mm`, tone: tn(g.patRemain >= 12, g.patRemain >= 10), hint: "aim ≥ 12 mm" } as Metric] : []),
+  ];
 
-  const op = translucent ? 0.42 : 1;
-  const parts = (["femur", "tibia", "patella"] as const).map((n) => ({ key: n, url: ownKnee ? ownUrls[k.parts[n]] : demoUrl(k.parts[n]), color: BONE[n], label: n, visible: show[n], opacity: op }));
-  const sceneNodes = show.implants ? (
+  const e = (explode / 100) * 40; // exploded view distance, mm
+  const Z = (d: number) => new THREE.Vector3(0, 0, d);
+  const offs: Record<"femur" | "tibia" | "patella", [number, number, number]> = { femur: [0, 0, e], tibia: [0, 0, -e], patella: [0, e, 0] };
+  const parts = (["femur", "tibia", "patella"] as const).map((n) => ({ key: n, url: boneUrl(n)!, color: BONE[n], label: n, visible: show[n], opacity: 0.42, position: offs[n], heat: show.fit ? heatFn[n] : null }));
+  const pickPart = (id: string) => (ev: any) => {
+    ev.stopPropagation();
+    tour.stop();
+    setSel(id);
+  };
+  const fPos = g.pf.clone().add(Z(0.5 * e));
+  const tPos = g.pt.clone().add(Z(-0.5 * e));
+  const iPos = g.pt.clone().add(Z(-0.1 * e));
+  const bPos = g.ppos.clone().add(new THREE.Vector3(0, 0.5 * e, 0));
+  const sceneNodes = (
     <>
-      <group position={g.pf} quaternion={g.qf}>
-        <FemoralComponent ml={g.fr.ml} ap={g.fr.ap} material={fam.material === "ti_porous" ? "ti_porous" : fam.material} ps={!!fam.ps} distalT={DISTAL_T} posteriorT={POST_T} anteriorT={ANT_T} />
-      </group>
-      <group position={g.pt} quaternion={g.qt}>
-        <TibialTray ml={g.tr.ml} ap={g.tr.ap} material={fam.material === "tinbn" ? "tinbn" : fam.material === "ti_porous" ? "ti_porous" : "cocr"} pclNotch={!fam.ps} thickness={TRAY_T} />
-        <TibialInsert ml={g.tr.ml} ap={g.tr.ap} thickness={g.ins - TRAY_T} pclNotch={!fam.ps} ps={!!fam.ps} />
-      </group>
-      {patella && show.patella && (
-        <group position={g.ppos} rotation={[Math.PI / 2, 0, 0]}>
-          <PatellaButton diameter={g.pat.d} height={g.pat.h} />
-        </group>
+      {show.implants && (
+        <>
+          <group position={fPos} quaternion={g.qf} onClick={pickPart("femcomp")}>
+            <FemoralComponent ml={g.fr.ml} ap={g.fr.ap} material={fam.material === "ti_porous" ? "ti_porous" : fam.material} ps={!!fam.ps} distalT={DISTAL_T} posteriorT={POST_T} anteriorT={ANT_T} />
+          </group>
+          <group position={tPos} quaternion={g.qt} onClick={pickPart("tray")}>
+            <TibialTray ml={g.tr.ml} ap={g.tr.ap} material={fam.material === "tinbn" ? "tinbn" : fam.material === "ti_porous" ? "ti_porous" : "cocr"} pclNotch={!fam.ps} thickness={TRAY_T} />
+          </group>
+          <group position={iPos} quaternion={g.qt} onClick={pickPart("insert")}>
+            <TibialInsert ml={g.tr.ml} ap={g.tr.ap} thickness={g.ins - TRAY_T} pclNotch={!fam.ps} ps={!!fam.ps} />
+          </group>
+          {patella && show.patella && (
+            <group position={bPos} rotation={[Math.PI / 2, 0, 0]} onClick={pickPart("button")}>
+              <PatellaButton diameter={g.pat.d} height={g.pat.h} />
+            </group>
+          )}
+        </>
       )}
       {show.cuts && (
+        <group onClick={pickPart("cuts")}>
+          <CutPlane point={g.pf.clone().add(g.f.ez.clone().multiplyScalar(DISTAL_T)).add(Z(e))} normal={g.f.ez} size={95} />
+          <CutPlane point={g.pt.clone().add(Z(-e))} normal={g.t.ez} size={95} color="#2563EB" />
+        </group>
+      )}
+      {show.axes && (
         <>
-          <CutPlane point={g.pf.clone().add(g.f.ez.clone().multiplyScalar(DISTAL_T))} normal={g.f.ez} size={95} />
-          <CutPlane point={g.pt} normal={g.t.ez} size={95} color="#2563EB" />
+          <AxisLine a={g.pf.clone().add(Z(e))} b={g.pf.clone().add(g.f.ez.clone().multiplyScalar(170)).add(Z(e))} />
+          <AxisLine a={g.pt.clone().add(Z(-e))} b={g.pt.clone().sub(g.t.ez.clone().multiplyScalar(170)).add(Z(-e))} color="#0EA5E9" />
+        </>
+      )}
+      {show.labels && show.implants && (
+        <>
+          <Callout at={fPos.clone().add(g.f.ez.clone().multiplyScalar(24)).add(g.f.ex.clone().multiplyScalar(g.fr.ml / 2 + 16))} text={`Femur ${fem}`} />
+          <Callout at={tPos.clone().add(g.t.ex.clone().multiplyScalar(g.tr.ml / 2 + 16)).sub(Z(4))} text={`Tray ${tray}`} />
+          <Callout at={iPos.clone().add(g.t.ez.clone().multiplyScalar(g.ins - 2)).sub(g.t.ex.clone().multiplyScalar(g.tr.ml / 2 + 18))} text={`Insert ${g.ins} mm`} />
+          {patella && show.patella && <Callout at={bPos.clone().add(new THREE.Vector3(0, 14, 6))} text={`Button ${g.pat.d}`} />}
+        </>
+      )}
+      {show.labels && show.cuts && (
+        <>
+          <Callout at={g.pf.clone().add(g.f.ez.clone().multiplyScalar(DISTAL_T)).add(g.f.ex.clone().multiplyScalar(-(g.fr.ml / 2 + 24))).add(Z(e))} text={`Distal cut ${g.cuts.distalMed.toFixed(0)}/${g.cuts.distalLat.toFixed(0)} mm`} tone="red" />
+          <Callout at={g.pt.clone().add(g.t.ex.clone().multiplyScalar(-(g.tr.ml / 2 + 24))).add(Z(-e - 4))} text={`Tibial cut ${g.tibHi.toFixed(0)} mm`} />
         </>
       )}
     </>
-  ) : null;
+  );
+  const info = tour.info || (sel ? partInfo[sel] : null);
 
   const viewer = (
     <AnatomyViewer3D
-          front={1}
+      front={1}
       parts={parts}
       preset={preset}
       scene={sceneNodes}
+      display={display}
+      section={section}
+      resetKey={resetKey}
+      onPick={(key) => (tour.stop(), setSel(key))}
       caption={
         <>
           <span className="flex items-center gap-1.5 rounded-md border border-white bg-white/85 px-2 py-1 text-[11.5px] text-ink-secondary shadow-sm">
@@ -316,26 +450,41 @@ export function KneePlanner({ c, save, onNext, readOnly }: { c: PatientCase; sav
             <span className="h-2.5 w-2.5 rounded-full ring-1 ring-black/10" style={{ background: MATERIALS.pe.color }} /> Plastic insert / button
           </span>
           {show.cuts && <span className="rounded-md border border-white bg-white/85 px-2 py-1 text-[11.5px] text-ink-secondary shadow-sm"><span className="text-[#DC2626]">■</span> femur cut · <span className="text-[#2563EB]">■</span> tibia cut</span>}
+          {show.fit && <FitLegend removedOnly removedLabel="Bone removed by the cuts" />}
           <span className="ml-auto rounded-md border border-white bg-white/85 px-2 py-1 text-[11px] text-ink-muted shadow-sm">{ownKnee ? "Built from this patient's front + side X-rays · approximate, demo-grade" : `Demo reconstruction · ${k.input_note}`}</span>
         </>
       }
     >
-      <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
-        {(["iso", "ap", "lat", "axial"] as ViewPreset[]).map((x) => (
-          <button key={x} onClick={() => setPreset(x)} className={cx("rounded-md border px-2 py-1 text-[11.5px] font-medium shadow-sm", preset === x ? "border-[#1E40AF] bg-[#1E40AF] text-white" : "border-white bg-white/90 text-ink-secondary hover:bg-white")}>
-            {x === "iso" ? "3/4" : x === "ap" ? "Front" : x === "lat" ? "Side" : "Top"}
-          </button>
-        ))}
-        <button onClick={() => setTranslucent((x) => !x)} className="rounded-md border border-white bg-white/90 px-2 py-1 text-[11.5px] font-medium text-ink-secondary shadow-sm hover:bg-white">
-          {translucent ? "Solid bone" : "See-through bone"}
-        </button>
-        <button onClick={() => setShow((s) => ({ ...s, cuts: !s.cuts }))} className={cx("rounded-md border px-2 py-1 text-[11.5px] font-medium shadow-sm", show.cuts ? "border-[#DC2626] bg-[#FEF2F2] text-[#B91C1C]" : "border-white bg-white/90 text-ink-secondary")}>
-          Bone cuts
-        </button>
+      <ViewerToolbar
+        preset={preset}
+        setPreset={setPreset}
+        display={display}
+        setDisplay={setDisplay}
+        section={section}
+        setSection={setSection}
+        explode={explode}
+        setExplode={setExplode}
+        layers={[
+          { key: "femur", label: "Femur", on: show.femur, toggle: () => setShow((x) => ({ ...x, femur: !x.femur })) },
+          { key: "tibia", label: "Tibia", on: show.tibia, toggle: () => setShow((x) => ({ ...x, tibia: !x.tibia })) },
+          { key: "patella", label: "Kneecap", on: show.patella, toggle: () => setShow((x) => ({ ...x, patella: !x.patella })) },
+          { key: "implants", label: "Implants", on: show.implants, toggle: () => setShow((x) => ({ ...x, implants: !x.implants })) },
+          { key: "fit", label: "Fit map", on: show.fit, toggle: () => setShow((x) => ({ ...x, fit: !x.fit })) },
+          { key: "cuts", label: "Bone cuts", on: show.cuts, toggle: () => setShow((x) => ({ ...x, cuts: !x.cuts })) },
+          { key: "labels", label: "Labels", on: show.labels, toggle: () => setShow((x) => ({ ...x, labels: !x.labels })) },
+          { key: "axes", label: "Axes", on: show.axes, toggle: () => setShow((x) => ({ ...x, axes: !x.axes })) },
+        ]}
+      />
+      <div className="absolute left-1/2 top-12 z-10 hidden -translate-x-1/2 flex-col items-center gap-1.5 xl:flex">
+        <div className="rounded-xl border border-white bg-white/90 px-4 py-1.5 text-center shadow-md">
+          <div className="text-[13px] font-semibold leading-tight text-ink">Knee</div>
+          <div className="text-[10.5px] leading-tight text-ink-muted">femur + tibia + kneecap</div>
+        </div>
+        <FitStatus items={metrics} />
       </div>
-      <button onClick={() => setFull((x) => !x)} className="absolute right-3 top-3 flex items-center gap-1 rounded-md bg-[#1E40AF] px-2 py-1 text-[11.5px] font-medium text-white shadow-sm" title="Fullscreen (F)">
-        {full ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />} {full ? "Exit" : "Fullscreen"}
-      </button>
+      <ViewerCorner onReset={() => setResetKey((x) => x + 1)} onPng={() => exportViewerPng(`${c.id}_knee`)} panelHidden={hidePanel} togglePanel={() => setHidePanel((x) => !x)} full={full} toggleFull={() => setFull((x) => !x)} />
+      {info && <PartCard info={info} onClose={() => (tour.stop(), setSel(null))} tour={tour.ctl} />}
+      <MetricsBar items={metrics} />
     </AnatomyViewer3D>
   );
 
@@ -381,9 +530,9 @@ export function KneePlanner({ c, save, onNext, readOnly }: { c: PatientCase; sav
   const n = numbers;
 
   return (
-    <div className={cx(full ? "fixed inset-0 z-50 bg-white" : "h-[calc(100vh-150px)] min-h-[560px]", "grid grid-cols-[minmax(0,1fr)_380px] overflow-hidden rounded-[12px] border border-line")}>
+    <div className={cx(full ? "fixed inset-0 z-50 bg-white" : "h-[calc(100vh-150px)] min-h-[560px]", "grid overflow-hidden rounded-[12px] border border-line", hidePanel ? "grid-cols-1" : "grid-cols-[minmax(0,1fr)_380px]")}>
       <div className="relative min-h-0">{viewer}</div>
-      <aside className="flex min-h-0 flex-col border-l border-line bg-white">
+      <aside className={cx("min-h-0 flex-col border-l border-line bg-white", hidePanel ? "hidden" : "flex")}>
         <div className="flex-1 space-y-4 overflow-y-auto p-4">
           <div className="flex items-start gap-2">
             <div className="min-w-0 flex-1">
@@ -392,9 +541,14 @@ export function KneePlanner({ c, save, onNext, readOnly }: { c: PatientCase; sav
                 {fam.name.split(" (")[0]} · {fem} / Tray {tray} · {g.ins} mm{patella ? ` · Patella ${g.pat.d}` : ""}
               </div>
             </div>
-            <button className="btn btn-secondary btn-sm shrink-0" onClick={runAuto} title="Size and align by the surgical rules">
-              <Wand2 className="h-4 w-4" /> Auto-align
-            </button>
+            <div className="flex shrink-0 flex-col gap-1">
+              <button className="btn btn-secondary btn-sm" onClick={runAuto} title="Size and align by the surgical rules">
+                <Wand2 className="h-4 w-4" /> Auto-align
+              </button>
+              <button className="btn btn-secondary btn-sm" onClick={() => (tour.active ? tour.stop() : tour.start())} title="Walk through each part of the plan">
+                <Compass className="h-4 w-4" /> {tour.active ? "Stop tour" : "Guided tour"}
+              </button>
+            </div>
           </div>
 
           {/* implant type */}
@@ -432,7 +586,9 @@ export function KneePlanner({ c, save, onNext, readOnly }: { c: PatientCase; sav
           </div>
 
           {chips("Femoral part (by front-back depth)", fem, femTable.map((r) => r.size), setFem, kitFem)}
+          <div className="-mt-2 text-[11px] text-ink-muted">Predicted from the 3D bone: <b className="text-ink">{auto.femur}</b> (depth {k.measurements.femur_ap_mm} mm) · shaded = kit ±1</div>
           {chips("Tibial tray (by side-to-side width)", tray, trays.map((r) => r.size), setTray, kitTray)}
+          <div className="-mt-2 text-[11px] text-ink-muted">Predicted: <b className="text-ink">{auto.tray}</b> (width {k.measurements.tibia_ml_mm} mm, no overhang)</div>
           {chips("Insert thickness (tray + plastic)", g.ins, inserts, (x) => setInsert(x), kitIns, " mm")}
           <div className="-mt-2 text-[11px] text-ink-muted">Suggested {g.sugInsert} mm = bone taken off the higher plateau ({g.tibHi.toFixed(1)} mm). Final choice after trial balancing.</div>
           <div className="flex items-center gap-3">
@@ -556,14 +712,7 @@ export function KneePlanner({ c, save, onNext, readOnly }: { c: PatientCase; sav
             <div className="mt-1 text-[10.5px] text-ink-muted">At NPPA ceiling prices ({String(k.nppa_ceiling_prices_inr.source)}).</div>
           </div>
 
-          <div className="flex flex-wrap gap-1.5 text-[11.5px]">
-            {(["femur", "tibia", "patella", "implants"] as const).map((x) => (
-              <button key={x} onClick={() => setShow({ ...show, [x]: !show[x] })} className={cx("flex items-center gap-1 rounded-md border px-2 py-1", show[x] ? "border-[#BFD0F5] bg-[#F1F5FF] text-[#1E40AF]" : "border-line text-ink-muted")}>
-                {show[x] ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />} {x === "implants" ? "Implants" : x === "patella" ? "Kneecap" : x[0].toUpperCase() + x.slice(1)}
-              </button>
-            ))}
-          </div>
-
+          <SavedVersions items={history} onLoad={loadVersion} />
           <AskAssistant
             context={{ activeView: "knee_planner", case: { procedure: c.procedure, side: c.side, age: c.age, risk_flags: flags.map((f) => f.text) }, knee: { implant: { family: fam.name, material: fam.materialText, fixation: fam.fixation }, bone: k.measurements, chosen: { femur: fem, tray, insert_mm: g.ins, patella: patella ? g.pat.d : null }, alignment: al, cuts: numbers, fit_mm: g.fit, compatible: g.compatible, accuracy: k.accuracy_reference } }}
             suggestions={["Is this tray size right?", "Why this insert thickness?", "What can go wrong with these cuts?"]}
@@ -586,7 +735,7 @@ export function KneePlanner({ c, save, onNext, readOnly }: { c: PatientCase; sav
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4 text-success" />} Saved
               </button>
               <button className="btn btn-primary" onClick={onNext}>
-                Next: surgery plan & kit <ArrowRight className="h-4 w-4" />
+                {nextLabel || "Next: surgery plan & kit"} <ArrowRight className="h-4 w-4" />
               </button>
             </div>
           ) : (

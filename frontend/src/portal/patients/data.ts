@@ -52,6 +52,7 @@ export interface PatientCase {
   analysis: Analysis | null;
   imaging: { ap?: XrayImage; lat?: XrayImage; extra?: XrayImage[]; reconstruction?: string };
   plan: Record<string, any> | null;
+  kind?: "patient" | "study";
   created_at: string;
   updated_at: string;
   has_ap?: boolean;

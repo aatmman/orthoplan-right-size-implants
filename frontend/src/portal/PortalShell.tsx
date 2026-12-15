@@ -3,6 +3,7 @@ import {
   Bell,
   Map as MapIcon,
   BarChart3,
+  Box,
   Boxes,
   ChevronDown,
   CornerDownLeft,
@@ -18,7 +19,6 @@ import {
   Search,
   Settings,
   ShieldAlert,
-  Stethoscope,
   UserRound,
 } from "lucide-react";
 import { ROLE_LABEL, useApi, useSession, type Role } from "./session";
@@ -37,7 +37,7 @@ export function navFor(role: Role): NavItem[] {
   const analytics = { path: "/app/analytics", label: "Analytics", icon: BarChart3 };
   switch (role) {
     case "surgeon":
-      return [home, { path: "/app/patients", label: "Patients", icon: UserRound }, { path: "/app/plan", label: "Hip templating", icon: Stethoscope }, kits, { path: "/app/implants", label: "Implant register", icon: ScanLine }, analytics];
+      return [home, { path: "/app/patients", label: "Patients", icon: UserRound }, { path: "/app/plan", label: "3D templating", icon: Box }, kits, { path: "/app/implants", label: "Implant register", icon: ScanLine }, analytics];
     case "hospital_ops":
       return [home, { path: "/app/patients", label: "Patients", icon: UserRound }, kits, { path: "/app/invoices", label: "Invoices", icon: FileText }, { path: "/app/implants", label: "Implant register", icon: ScanLine }, analytics];
     case "distributor_ops":

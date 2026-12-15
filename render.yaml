@@ -23,9 +23,9 @@ services:
         sync: false
       - key: HF_TOKEN
         sync: false
-      - key: HF_SPACE_URL
+      - key: MODEL_SERVICE_URL
         sync: false
-      - key: HF_SPACE_KEY
+      - key: MODEL_SERVICE_KEY
         sync: false
       - key: DEMO_PASSWORD
         sync: false

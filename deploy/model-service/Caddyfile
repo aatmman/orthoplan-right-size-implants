@@ -1,0 +1,11 @@
+{$SITE_ADDRESS} {
+	request_body {
+		max_size 40MB
+	}
+	reverse_proxy model:8000 {
+		transport http {
+			read_timeout 10m
+			write_timeout 10m
+		}
+	}
+}

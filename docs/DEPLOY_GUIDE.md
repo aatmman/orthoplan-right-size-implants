@@ -135,7 +135,7 @@ If something fails, open Render → your service → **Logs** and look at the la
 
 ## What is NOT online yet
 
-- **Building 3D from newly uploaded X-rays.** The X-ray→3D models need PyTorch and more memory than the free Render server has. The app shows our precomputed demo reconstructions (clearly labelled). The next step is to run the models on a free **Hugging Face Space** and call it from the server.
+- **Building 3D from newly uploaded X-rays.** The X-ray→3D models need PyTorch and more memory than the free Render server has. The app shows our precomputed demo reconstructions (clearly labelled). To build 3D from uploaded X-rays, set up the model server: see **MODEL_SERVER_GUIDE.md** (Oracle Cloud free VM).
 - **Firebase** is not needed for this setup.
 
 ---

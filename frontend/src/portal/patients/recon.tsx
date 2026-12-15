@@ -4,7 +4,7 @@ import { useSession } from "../session";
 import { cx, ErrorNote } from "../ui";
 import type { PatientCase, XrayImage } from "./data";
 
-/** 3D made from this patient's films by the Hugging Face model service (backend: reconstruct.js). */
+/** 3D made from this patient's films by our model service (backend: reconstruct.js). */
 export interface ReconPart {
   case_id: string;
   meta: any;
@@ -61,7 +61,7 @@ interface Step {
   hint: string;
 }
 
-function stepsFor(joint: "hip" | "knee"): Step[] {
+function stepsFor(joint: "hip" | "knee", oneHip = false, side: "left" | "right" = "left"): Step[] {
   if (joint === "knee")
     return [
       { key: "cond1", film: "ap", kind: "point", label: "Condyle edge 1", hint: "Front film: click the outer edge of one femoral condyle (widest point near the joint)." },
@@ -69,6 +69,13 @@ function stepsFor(joint: "hip" | "knee"): Step[] {
       { key: "ap_joint", film: "ap", kind: "point", label: "Joint centre (front)", hint: "Front film: click the centre of the joint line, between femur and tibia." },
       { key: "lat_joint", film: "lat", kind: "point", label: "Joint centre (side)", hint: "Side film: click the centre of the joint line, between femur and tibia." },
     ];
+  if (oneHip) {
+    const S = side === "right" ? "Right" : "Left";
+    return [
+      { key: "ap_head", film: "ap", kind: "circle", label: `${S} femoral head (front)`, hint: `Front film: click the centre of the ${side.toUpperCase()} femoral head (the round ball at the top of the femur, inside the socket), then click its edge.` },
+      { key: "lat_head", film: "lat", kind: "circle", label: "Femoral head (side)", hint: "Side film: click the centre of the femoral head, then its edge." },
+    ];
+  }
   return [
     { key: "ap_head_right", film: "ap", kind: "circle", label: "Right femoral head (front)", hint: "Front film: click the centre of the patient's RIGHT femoral head (usually on the viewer's left), then click its edge." },
     { key: "ap_head_left", film: "ap", kind: "circle", label: "Left femoral head (front)", hint: "Front film: click the centre of the patient's LEFT femoral head, then its edge." },
@@ -125,15 +132,85 @@ function Film({ img, film, steps, marks, active, onClick }: { img: XrayImage; fi
  * Hip: both femoral heads on the front film + the head on the side film (one set of marks gives femur AND pelvis).
  * Knee: condyle edges (scale) + joint centre on the front film, joint centre on the side film.
  */
-export function BuildFrom3D({ c, ap, lat, saveFilms, onCase }: { c: PatientCase; ap: XrayImage; lat: XrayImage; saveFilms: () => Promise<PatientCase>; onCase: (c: PatientCase) => void }) {
+const PART_LABEL: Record<string, string> = { femur: "Femur 3D model", pelvis: "Pelvis 3D model", knee: "Knee 3D model (femur, tibia, kneecap)", save: "Saving the 3D bone to the case" };
+
+/** Live progress of a Build 3D job. Stage times come from the server; the bar inside a stage moves by the
+ *  typical time for that model on this server (learned from earlier runs), and never claims 100% before it is done. */
+function BuildProgress({ job, offset }: { job: any; offset: number }) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (job?.state !== "running") return;
+    const t = setInterval(() => tick((x) => x + 1), 250);
+    return () => clearInterval(t);
+  }, [job?.state]);
+  if (!job) return null;
+  const nowMs = Date.now() + offset;
+  const steps: string[] = job.steps || [];
+  const est: Record<string, number> = job.estimates || {};
+  const SAVE = 1.5;
+  const total = steps.reduce((a, k) => a + (est[k] || 20), 0) + SAVE;
+  const doneKinds = new Set((job.done || []).map((d: any) => d.kind));
+  const stepElapsed = job.step_started_at ? Math.max(0, (nowMs - Date.parse(job.step_started_at)) / 1000) : 0;
+  const elapsed = job.started_at ? Math.max(0, ((job.state === "running" ? nowMs : Date.parse(job.finished_at || job.started_at)) - Date.parse(job.started_at)) / 1000) : 0;
+  let pct: number;
+  if (job.state === "done") pct = 100;
+  else {
+    let acc = steps.filter((k) => doneKinds.has(k)).reduce((a, k) => a + (est[k] || 20), 0);
+    const curEst = job.step === "save" ? SAVE : est[job.step] || 20;
+    // eases toward 95% of the stage when it runs longer than usual
+    const frac = 1 - Math.exp(-stepElapsed / curEst);
+    acc += curEst * Math.min(0.95, frac * 1.15);
+    pct = Math.min(99, (acc / total) * 100);
+  }
+  const left = job.state === "running" ? Math.max(0, total - elapsed) : 0;
+  const stages = [...steps, "save"];
+  const failed = job.state === "error";
+  return (
+    <div className="mt-3 rounded-lg border border-[#D9E3F7] bg-[#F7F9FD] p-3">
+      <div className="flex items-center justify-between text-[12.5px]">
+        <span className="font-semibold text-ink">
+          {failed ? "3D build stopped" : job.state === "done" ? "3D ready" : `Building 3D… ${PART_LABEL[job.step] || job.step}`}
+        </span>
+        <span className="font-mono text-ink-secondary">
+          {Math.round(pct)}% · {Math.round(elapsed)} s{job.state === "running" ? (left > 1 ? ` · about ${Math.round(left)} s left` : " · almost done") : ""}
+        </span>
+      </div>
+      <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-white ring-1 ring-[#D9E3F7]">
+        <div className={cx("h-full rounded-full transition-[width] duration-300", failed ? "bg-danger" : job.state === "done" ? "bg-success" : "bg-[#1E40AF]")} style={{ width: `${pct}%` }} />
+      </div>
+      <ol className="mt-2.5 grid gap-1 text-[12px] sm:grid-cols-2">
+        {stages.map((k) => {
+          const d = (job.done || []).find((x: any) => x.kind === k);
+          const isDone = !!d || (k === "save" && job.state === "done");
+          const isNow = job.state === "running" && job.step === k;
+          return (
+            <li key={k} className={cx("flex items-center gap-1.5", isDone ? "text-[#0E7A52]" : isNow ? "font-medium text-[#1E40AF]" : "text-ink-muted")}>
+              {isDone ? <CheckCircle2 className="h-3.5 w-3.5" /> : isNow ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <span className="inline-block h-3.5 w-3.5 rounded-full border border-current" />}
+              {PART_LABEL[k] || k}
+              {d ? <span className="text-ink-muted">· {d.seconds} s</span> : isNow && k !== "save" ? <span className="text-ink-muted">· usually ~{Math.round(est[k] || 20)} s</span> : null}
+            </li>
+          );
+        })}
+      </ol>
+      {job.state === "running" && <p className="mt-2 text-[11px] text-ink-muted">The model runs on the 3D service. Stay on this page: it opens the 3D plan by itself when done.</p>}
+    </div>
+  );
+}
+
+export function BuildFrom3D({ c, ap, lat, saveFilms, onCase, onDone }: { c: PatientCase; ap: XrayImage; lat: XrayImage; saveFilms: () => Promise<PatientCase>; onCase: (c: PatientCase) => void; onDone?: () => void }) {
   const { api } = useSession();
   const joint = c.anatomy === "knee" ? "knee" : "hip";
-  const steps = useMemo(() => stepsFor(joint), [joint]);
   const [marks, setMarks] = useState<Record<string, any>>({});
   const [pending, setPending] = useState<Pt | null>(null); // circle centre waiting for its edge click
   const [side, setSide] = useState<"left" | "right">(c.side === "right" ? "right" : "left");
+  // Films that show only one hip (most femur / hip films): 2 marks, femur only. A full pelvis film: 3 marks, femur + pelvis.
+  const [oneHip, setOneHipRaw] = useState<boolean>(() => (reconOf(c) as any)?.one_hip ?? true);
+  const setOneHip = (v: boolean) => (setOneHipRaw(v), setMarks({}), setPending(null));
+  const steps = useMemo(() => stepsFor(joint, oneHip, side), [joint, oneHip, side]);
   const [spacing, setSpacing] = useState({ ap: "", lat: "" });
   const [job, setJob] = useState<any>(null);
+  const [offset, setOffset] = useState(0); // server clock minus browser clock
+  const syncClock = (s: any) => s?.server_time && setOffset(Date.parse(s.server_time) - Date.now());
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const active = steps.find((st) => !(marks[st.key] && (st.kind === "point" || marks[st.key].length === 3)));
@@ -143,6 +220,7 @@ export function BuildFrom3D({ c, ap, lat, saveFilms, onCase }: { c: PatientCase;
     api<any>(`/patients/${c.id}/reconstruct`)
       .then((s) => {
         setConfigured(s.configured);
+        syncClock(s);
         if (s.job?.state === "running") setJob(s.job);
       })
       .catch(() => setConfigured(false));
@@ -153,15 +231,17 @@ export function BuildFrom3D({ c, ap, lat, saveFilms, onCase }: { c: PatientCase;
     const t = setInterval(async () => {
       try {
         const s = await api<any>(`/patients/${c.id}/reconstruct`);
+        syncClock(s);
         setJob(s.job);
         if (s.job?.state === "done") {
           const fresh = await api<{ case: PatientCase }>(`/patients/${c.id}`);
           onCase(fresh.case);
+          if (onDone) setTimeout(onDone, 1500); // show "3D ready" for a moment, then open the 3D plan
         }
       } catch {
         /* keep polling */
       }
-    }, 3000);
+    }, 1000);
     return () => clearInterval(t);
   }, [job?.state, api, c.id, onCase]);
 
@@ -194,9 +274,15 @@ export function BuildFrom3D({ c, ap, lat, saveFilms, onCase }: { c: PatientCase;
     try {
       await saveFilms();
       const body: any = { side, ap_mm_px: Number(spacing.ap) || undefined, lat_mm_px: Number(spacing.lat) || undefined };
-      body.marks = joint === "knee" ? { ap_condyles: [marks.cond1, marks.cond2], ap_joint: marks.ap_joint, lat_joint: marks.lat_joint } : { ap_head_right: marks.ap_head_right, ap_head_left: marks.ap_head_left, lat_head: marks.lat_head };
+      body.marks =
+        joint === "knee"
+          ? { ap_condyles: [marks.cond1, marks.cond2], ap_joint: marks.ap_joint, lat_joint: marks.lat_joint }
+          : oneHip
+            ? { one_hip: true, ap_head: marks.ap_head, lat_head: marks.lat_head }
+            : { ap_head_right: marks.ap_head_right, ap_head_left: marks.ap_head_left, lat_head: marks.lat_head };
       const r = await api<any>(`/patients/${c.id}/reconstruct`, body);
-      setJob(r.job);
+      setOffset(0);
+      setJob({ ...r.job, started_at: new Date().toISOString(), step_started_at: new Date().toISOString() });
     } catch (e) {
       setErr((e as Error).message);
     }
@@ -205,7 +291,7 @@ export function BuildFrom3D({ c, ap, lat, saveFilms, onCase }: { c: PatientCase;
   if (configured === false)
     return (
       <div className="rounded-xl border border-line bg-white p-4 text-sm text-ink-secondary">
-        The 3D model service is not connected on this server yet, so the planner will use the demo reconstruction. (Set <span className="font-mono">HF_SPACE_URL</span> on the backend.)
+        The 3D model service is not connected on this server yet, so the planner will use the demo reconstruction. (Set <span className="font-mono">MODEL_SERVICE_URL</span> on the backend.)
       </div>
     );
   const running = job?.state === "running";
@@ -225,6 +311,28 @@ export function BuildFrom3D({ c, ap, lat, saveFilms, onCase }: { c: PatientCase;
           ))}
         </div>
       </div>
+
+      {joint === "hip" && (
+        <div className="mb-3">
+          <div className="mb-1 text-[11.5px] font-semibold uppercase tracking-wide text-ink-muted">What do the films show?</div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {[
+              { v: true, t: "One hip only", d: "Most hip / femur films. 2 marks. Builds the femur and stem; the cup uses an estimate." },
+              { v: false, t: "Whole pelvis (both hips)", d: "Pelvis films. 3 marks. Builds the femur and the pelvis for stem + cup." },
+            ].map((o) => (
+              <button
+                key={String(o.v)}
+                disabled={running}
+                onClick={() => setOneHip(o.v)}
+                className={cx("rounded-lg border px-3 py-2 text-left", oneHip === o.v ? "border-[#1E40AF] bg-[#EEF3FC]" : "border-line bg-white hover:bg-subtle")}
+              >
+                <div className={cx("text-[12.5px] font-semibold", oneHip === o.v ? "text-[#1E40AF]" : "text-ink")}>{o.t}</div>
+                <div className="text-[11.5px] text-ink-muted">{o.d}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="mb-3 flex flex-wrap gap-1.5">
         {steps.map((st, i) => {
@@ -268,6 +376,7 @@ export function BuildFrom3D({ c, ap, lat, saveFilms, onCase }: { c: PatientCase;
         </p>
       </details>
 
+      {job && <BuildProgress job={job} offset={offset} />}
       <ErrorNote>{err || (job?.state === "error" ? job.error : null)}</ErrorNote>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button className="btn btn-ghost btn-sm" onClick={undo} disabled={running || !Object.keys(marks).length}>
@@ -277,7 +386,7 @@ export function BuildFrom3D({ c, ap, lat, saveFilms, onCase }: { c: PatientCase;
           <RotateCcw className="h-4 w-4" /> Clear
         </button>
         <span className="ml-auto text-[12px] text-ink-muted">
-          {running ? `Building ${job.step}… on the free server this can take 1–3 minutes (longer if it was asleep).` : job?.state === "done" || recon ? `3D ready${recon?.made_at ? ` · made ${new Date(recon.made_at).toLocaleString()}` : ""}` : ""}
+          {running ? "" : job?.state === "done" ? "3D ready · opening the 3D plan…" : recon ? `3D ready${recon?.made_at ? ` · made ${new Date(recon.made_at).toLocaleString()}` : ""}` : ""}
         </span>
         <button className="btn btn-primary btn-sm" onClick={build} disabled={!allDone || running}>
           {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />} {recon ? "Build again" : "Build 3D"}

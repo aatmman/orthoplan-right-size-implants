@@ -30,7 +30,7 @@ import { BuildFrom3D, reconOf } from "./recon";
 
 export function PatientsPage({ params }: { params: URLSearchParams }) {
   const id = params.get("id");
-  if (id) return <CaseWorkspace id={id} />;
+  if (id) return <CaseWorkspace key={id} id={id} />;
   return <PatientList startNew={params.get("new") === "1"} />;
 }
 
@@ -458,7 +458,7 @@ function CaseWorkspace({ id }: { id: string }) {
       {step === "review" && c.analysis && <ReviewStep key={c.updated_at} c={c} save={save} onCase={setC} onNext={() => setStep("xrays")} onBack={() => setStep("history")} />}
       {step === "xrays" && <XrayStep c={c} save={save} onCase={setC} pending={pendingImages} onNext={() => setStep("plan")} />}
       </fieldset>
-      {step === "plan" && (c.anatomy === "knee" ? <KneePlanner c={c} save={save} readOnly={!isSurgeon} onNext={() => setStep("surgery")} /> : c.anatomy === "hip" ? <HipPlanner c={c} save={save} readOnly={!isSurgeon} onNext={() => setStep("surgery")} /> : <ErrorNote>Pick hip or knee in the AI review step first.</ErrorNote>)}
+      {step === "plan" && (c.anatomy === "knee" ? <KneePlanner c={c} save={save} readOnly={!isSurgeon} onNext={() => setStep("surgery")} /> : c.anatomy === "hip" ? <HipPlanner c={c} save={save} readOnly={!isSurgeon} onNext={() => setStep("surgery")} /> : <ErrorNote>The joint is not set yet. Add the X-rays (the automatic check sets hip or knee) or pick it with Edit case.</ErrorNote>)}
       {step === "surgery" && <SurgeryPlan c={c} onCase={setC} onBack={() => setStep("plan")} />}
       {editing && <EditCaseModal c={c} onClose={() => setEditing(false)} onSaved={(nc) => (setC(nc), setEditing(false))} />}
       {deleting && <DeleteCaseModal c={c} onClose={() => setDeleting(false)} onDeleted={() => navigate("/app/patients")} />}
@@ -627,7 +627,7 @@ function ReviewStep({ c, save, onCase, onNext, onBack }: { c: PatientCase; save:
               <select className="input mt-1 w-full" value={anatomy} onChange={(e) => setAnatomy(e.target.value as any)}>
                 <option value="hip">Hip</option>
                 <option value="knee">Knee</option>
-                <option value="unknown">Not sure</option>
+                <option value="unknown">Not sure — the X-rays will tell</option>
               </select>
             </label>
             <label className="text-xs font-medium text-ink-secondary">
@@ -682,8 +682,8 @@ function ReviewStep({ c, save, onCase, onNext, onBack }: { c: PatientCase; save:
           <button className="btn btn-ghost btn-sm" onClick={onBack}>
             <ArrowLeft className="h-4 w-4" /> Edit history
           </button>
-          <button className="btn btn-primary btn-sm" disabled={busy || anatomy === "unknown"} onClick={confirm}>
-            Confirm and add X-rays <ArrowRight className="h-4 w-4" />
+          <button className="btn btn-primary btn-sm" disabled={busy} onClick={confirm}>
+            {anatomy === "unknown" ? "Add X-rays — they will show the joint" : "Confirm and add X-rays"} <ArrowRight className="h-4 w-4" />
           </button>
         </div>
       </div>
@@ -734,7 +734,7 @@ function ReviewStep({ c, save, onCase, onNext, onBack }: { c: PatientCase; save:
 
 // ---------------------------------------------------------------- step 3: X-rays
 
-function XrayStep({ c, save, onCase, pending, onNext }: { c: PatientCase; save: (p: Partial<PatientCase>) => Promise<PatientCase>; onCase: (c: PatientCase) => void; pending: XrayImage[]; onNext: () => void }) {
+export function XrayStep({ c, save, onCase, pending, onNext }: { c: PatientCase; save: (p: Partial<PatientCase>) => Promise<PatientCase>; onCase: (c: PatientCase) => void; pending: XrayImage[]; onNext: () => void }) {
   const pool = useMemo(() => {
     const all = [...(c.imaging.extra || []), ...pending];
     const seen = new Set<string>();
@@ -746,6 +746,39 @@ function XrayStep({ c, save, onCase, pending, onNext }: { c: PatientCase; save: 
   const input = useRef<HTMLInputElement>(null);
   const [target, setTarget] = useState<"ap" | "lat">("ap");
   const [extra, setExtra] = useState<XrayImage[]>(pool);
+  const { api } = useSession();
+  // ---- what do the films show? (small classifier on the model service; a suggestion the surgeon confirms)
+  type Det = { joint: "hip" | "knee"; view: "ap" | "lat"; p_joint: Record<string, number>; p_view: Record<string, number> };
+  const [det, setDet] = useState<{ ap?: Det | "busy" | "off"; lat?: Det | "busy" | "off" }>({});
+  const [autoSet, setAutoSet] = useState<string | null>(null);
+  const detect = (k: "ap" | "lat", img?: XrayImage) => {
+    if (!img?.dataUrl.startsWith("data:")) return setDet((d) => ({ ...d, [k]: undefined }));
+    setDet((d) => ({ ...d, [k]: "busy" }));
+    api<Det>("/xray/detect", { dataUrl: img.dataUrl })
+      .then((r) => setDet((d) => ({ ...d, [k]: r })))
+      .catch(() => setDet((d) => ({ ...d, [k]: "off" })));
+  };
+  useEffect(() => detect("ap", ap), [ap?.dataUrl]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => detect("lat", lat), [lat?.dataUrl]); // eslint-disable-line react-hooks/exhaustive-deps
+  const done = [det.ap, det.lat].filter((x): x is Det => !!x && typeof x === "object");
+  const waiting = det.ap === "busy" || det.lat === "busy";
+  // judge only once every film that is there has been checked (one film alone can be misleading)
+  const guess = done.length && !waiting
+    ? (() => {
+        const ph = done.reduce((a, d) => a + d.p_joint.hip, 0) / done.length;
+        return ph >= 0.5 ? { joint: "hip" as const, p: ph } : { joint: "knee" as const, p: 1 - ph };
+      })()
+    : null;
+  const sure = !!guess && guess.p >= 0.75;
+  const apIsLat = typeof det.ap === "object" && det.ap.view === "lat" && det.ap.p_view.lat >= 0.75;
+  const latIsAp = typeof det.lat === "object" && det.lat.view === "ap" && det.lat.p_view.ap >= 0.75;
+  useEffect(() => {
+    // no joint from the history yet: take it from the films
+    if (c.anatomy === "unknown" && guess && sure) {
+      setAutoSet(guess.joint);
+      save({ anatomy: guess.joint } as any);
+    }
+  }, [guess?.joint, sure, c.anatomy]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const upload = async (list: FileList | null) => {
     if (!list?.length) return;
@@ -754,16 +787,17 @@ function XrayStep({ c, save, onCase, pending, onNext }: { c: PatientCase; save: 
     setExtra((e) => [...e, ...imgs]);
     for (const i of imgs) (i.view === "lat" ? setLat : setAp)(i);
   };
-  const joint = c.anatomy === "knee" ? "knee" : "hip";
+  const joint = c.anatomy === "knee" ? "knee" : c.anatomy === "hip" ? "hip" : "X-ray";
   const filmsChanged = ap?.dataUrl !== c.imaging.ap?.dataUrl || lat?.dataUrl !== c.imaging.lat?.dataUrl;
   const keepStatus = (): PatientCase["status"] => (["intake", "analysed"].includes(c.status) ? "imaging" : c.status);
   // Save the chosen films; a 3D model made from other films no longer belongs to this case.
   const saveFilms = () => save({ imaging: { ap, lat, extra, ...(filmsChanged ? { recon: null } : {}) }, status: keepStatus() } as any);
-  const next = async (useDemo = false) => {
+  const next = async (useDemo = false, jointPick?: "hip" | "knee") => {
     setBusy(true);
-    const recon = joint === "knee" ? DEMO_RECON.knee : DEMO_RECON.pelvis;
+    const jt = jointPick || c.anatomy;
+    const recon = jt === "knee" ? DEMO_RECON.knee : DEMO_RECON.pelvis;
     const demo = (v: "ap" | "lat"): XrayImage => ({ name: `Demo ${v.toUpperCase()} (simulated test X-ray)`, dataUrl: demoUrl(`${recon}_${v}.png`), view: v, from: "demo test case" });
-    if (useDemo) await save({ imaging: { ap: demo("ap"), lat: demo("lat"), extra, reconstruction: recon, recon: null }, status: keepStatus() } as any);
+    if (useDemo) await save({ ...(jointPick ? { anatomy: jointPick } : {}), imaging: { ap: demo("ap"), lat: demo("lat"), extra, reconstruction: recon, recon: null }, status: keepStatus() } as any);
     else await saveFilms();
     setBusy(false);
     onNext();
@@ -794,6 +828,27 @@ function XrayStep({ c, save, onCase, pending, onNext }: { c: PatientCase; save: 
         </button>
       )}
       {img && <div className="mt-1.5 truncate text-[11.5px] text-ink-muted">From: {img.from}</div>}
+      {img && det[v] && (
+        <div className="mt-1 flex items-center gap-1.5 text-[11.5px]">
+          {det[v] === "busy" ? (
+            <span className="flex items-center gap-1 text-ink-muted">
+              <Loader2 className="h-3 w-3 animate-spin" /> Checking what this film shows…
+            </span>
+          ) : det[v] === "off" ? (
+            <span className="text-ink-muted">Automatic film check not available (model service not running).</span>
+          ) : (
+            (() => {
+              const d = det[v] as Det;
+              const ok = d.view === v;
+              return (
+                <span className={cx("rounded-full px-2 py-0.5 font-medium", ok ? "bg-[#F1F5FF] text-[#1E40AF]" : "bg-[#FFFAEE] text-[#92400E]")}>
+                  Looks like: {d.joint === "hip" ? "hip / pelvis" : "knee"} · {d.view === "ap" ? "front (AP)" : "side (lateral)"} · {Math.round(d.p_joint[d.joint] * 100)}%
+                </span>
+              );
+            })()
+          )}
+        </div>
+      )}
     </div>
   );
   return (
@@ -805,7 +860,7 @@ function XrayStep({ c, save, onCase, pending, onNext }: { c: PatientCase; save: 
         </div>
         <input ref={input} type="file" hidden accept="image/*,.pdf" multiple onChange={(e) => upload(e.target.files)} />
         {extra.length > 0 && (
-          <Panel title="Images found in the patient's files" subtitle="Click AP or LAT to use one.">
+          <Panel title={c.kind === "study" ? "Uploaded images" : "Images found in the patient's files"} subtitle="Click AP or LAT to use one.">
             <div className="flex flex-wrap gap-3">
               {extra.map((i, k) => (
                 <div key={k} className="w-36">
@@ -824,14 +879,81 @@ function XrayStep({ c, save, onCase, pending, onNext }: { c: PatientCase; save: 
             </div>
           </Panel>
         )}
-        {ap && lat && realFilms && c.anatomy !== "unknown" && <BuildFrom3D c={c} ap={ap} lat={lat} saveFilms={saveFilms} onCase={onCase} />}
-        <div className="flex justify-end gap-2">
-          {!(ap && lat) && (
-            <button className="btn btn-ghost btn-sm" onClick={() => next(true)}>
-              Skip — use the demo X-rays
+        {autoSet && c.anatomy === autoSet && (
+          <div className="rounded-lg border border-[#CFEBDD] bg-[#F3FBF7] px-3 py-2 text-[12.5px] text-ink">
+            <span>
+              Joint set to <b>{autoSet === "hip" ? "hip" : "knee"}</b> from the X-rays ({Math.round((guess?.p || 0) * 100)}% sure). The 3D plan will use the {autoSet} planner.{" "}
+            </span>
+            <button className="font-medium text-[#1E40AF] hover:underline" onClick={() => (setAutoSet(null), save({ anatomy: autoSet === "hip" ? "knee" : "hip" } as any))}>
+              Wrong? Use {autoSet === "hip" ? "knee" : "hip"} instead
             </button>
-          )}
-          <button className="btn btn-primary btn-sm" disabled={busy || !(ap && lat)} onClick={() => next()}>
+          </div>
+        )}
+        {guess && sure && c.anatomy !== "unknown" && c.anatomy !== guess.joint && (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#F3E0B5] bg-[#FFFAEE] px-3 py-2 text-[12.5px] text-ink">
+            <span className="flex-1">
+              These films look like a <b>{guess.joint === "hip" ? "hip / pelvis" : "knee"}</b> ({Math.round(guess.p * 100)}% sure), but the case is set to <b>{c.anatomy}</b>.
+              {c.plan?.hip || c.plan?.knee ? " Switching means planning again." : ""}
+            </span>
+            <button className="btn btn-secondary btn-sm" onClick={() => save({ anatomy: guess.joint } as any)}>
+              Switch case to {guess.joint}
+            </button>
+          </div>
+        )}
+        {guess && !sure && (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-[#F8FAFD] px-3 py-2 text-[12.5px] text-ink-secondary">
+            <span className="flex-1">
+              The automatic check is not sure which joint these films show ({Math.round(guess.p * 100)}% {guess.joint}). Please check them by eye{c.anatomy === "unknown" ? " and pick the joint" : ""}.
+            </span>
+            {c.anatomy === "unknown" && (
+              <>
+                <button className="btn btn-secondary btn-sm" onClick={() => save({ anatomy: "hip" } as any)}>
+                  Hip
+                </button>
+                <button className="btn btn-secondary btn-sm" onClick={() => save({ anatomy: "knee" } as any)}>
+                  Knee
+                </button>
+              </>
+            )}
+          </div>
+        )}
+        {(apIsLat || latIsAp) && ap && lat && (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#F3E0B5] bg-[#FFFAEE] px-3 py-2 text-[12.5px] text-ink">
+            <span className="flex-1">The front and side films may be swapped. Please check by eye.</span>
+            <button className="btn btn-secondary btn-sm" onClick={() => (setAp({ ...lat, view: "ap" }), setLat({ ...ap, view: "lat" }))}>
+              Swap front / side
+            </button>
+          </div>
+        )}
+        {c.anatomy === "unknown" && ap && lat && !guess && !waiting && (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-white px-3 py-2 text-[12.5px] text-ink-secondary">
+            <span className="flex-1">Which joint do these films show?</span>
+            <button className="btn btn-secondary btn-sm" onClick={() => save({ anatomy: "hip" } as any)}>
+              Hip
+            </button>
+            <button className="btn btn-secondary btn-sm" onClick={() => save({ anatomy: "knee" } as any)}>
+              Knee
+            </button>
+          </div>
+        )}
+        {ap && lat && realFilms && c.anatomy !== "unknown" && <BuildFrom3D c={c} ap={ap} lat={lat} saveFilms={saveFilms} onCase={onCase} onDone={onNext} />}
+        <div className="flex justify-end gap-2">
+          {!(ap && lat) &&
+            (c.anatomy === "unknown" ? (
+              <>
+                <button className="btn btn-ghost btn-sm" onClick={() => next(true, "hip")}>
+                  Try with demo hip X-rays
+                </button>
+                <button className="btn btn-ghost btn-sm" onClick={() => next(true, "knee")}>
+                  Try with demo knee X-rays
+                </button>
+              </>
+            ) : (
+              <button className="btn btn-ghost btn-sm" onClick={() => next(true)}>
+                Skip — use the demo X-rays
+              </button>
+            ))}
+          <button className="btn btn-primary btn-sm" disabled={busy || !(ap && lat) || c.anatomy === "unknown"} onClick={() => next()}>
             {hasRecon ? "Continue with this patient's 3D" : "Continue to 3D plan"} <ArrowRight className="h-4 w-4" />
           </button>
         </div>

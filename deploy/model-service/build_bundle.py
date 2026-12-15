@@ -1,9 +1,9 @@
-"""Assemble the Hugging Face Space folder at dist/hf-space (git-ignored).
+"""Assemble the model-server folder at dist/model-service (git-ignored), ready to copy to the server.
 
 Copies only the code and model weights the service needs. NAAMII checkpoints are slimmed to their weights
 (optimizer state removed), keeping their file names because the hip code picks models by name.
 
-Run: .venv-ml/bin/python deploy/hf-space/build_space.py
+Run: .venv-ml/bin/python deploy/model-service/build_bundle.py
 """
 import json
 import shutil
@@ -14,14 +14,15 @@ import torch
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
-OUT = ROOT / "dist" / "hf-space"
+OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "dist" / "model-service"
 sys.path.insert(0, str(ROOT))
 
 ML_FILES = ["__init__.py", "xray_to_stl.py", "real_xray.py", "preprocess.py", "shaft.py", "xrayto3d_models.py",
             "train_translator.py", "sim_clinical.py", "drr.py", "hip_real.py", "knee_real.py", "knee_train.py",
             "knee_eval.py", "metrics.py", "make_knee_case.py", "implant_landmarks.py",
             "hip_layout.json", "results_hip.json", "results_knee.json", "accuracy_reference.json",
-            "translator_femur.pt", "translator_hip.pt", "models/knee_attunet_96.pt"]
+            "translator_femur.pt", "translator_hip.pt", "models/knee_attunet_96.pt",
+            "xray_classifier.py", "models/xray_view_classifier.pt"]
 DATA_FILES = ["data/orthovasive/knee_femoral.csv", "data/orthovasive/knee_tibial.csv",
               "data/orthovasive/knee_compatibility_ouro.csv", "data/orthovasive/nppa_knee_ceiling_prices.csv"]
 
@@ -37,9 +38,8 @@ def main():
     if OUT.exists():
         shutil.rmtree(OUT)
     OUT.mkdir(parents=True)
-    for f in ("app.py", "Dockerfile", "requirements.txt", "README.md"):
+    for f in ("app.py", "Dockerfile", "requirements.txt", "README.md", "docker-compose.yml", "Caddyfile", "setup_server.sh"):
         shutil.copy2(HERE / f, OUT / f)
-    (OUT / ".gitattributes").write_text("*.pt filter=lfs diff=lfs merge=lfs -text\n*.ckpt filter=lfs diff=lfs merge=lfs -text\n")
     for f in ML_FILES:
         dst = OUT / "ml" / f
         dst.parent.mkdir(parents=True, exist_ok=True)
@@ -67,6 +67,7 @@ def main():
             "knee_films": json.loads((ROOT / "ml/results_knee_films.json").read_text())["summary"]}
     (OUT / "refs.json").write_text(json.dumps(refs, indent=1))
     total = sum(p.stat().st_size for p in OUT.rglob("*") if p.is_file())
+    (OUT / "setup_server.sh").chmod(0o755)
     print(f"built {OUT}  ({total / 1e6:.0f} MB)")
 
 

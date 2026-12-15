@@ -1,0 +1,133 @@
+{
+ "simulated_test": {
+  "n": 310,
+  "exact_4class": 0.9806,
+  "joint_accuracy": 1.0,
+  "view_accuracy": 0.9806,
+  "confusion_rows_true_cols_pred": [
+   [
+    140,
+    4,
+    0,
+    0
+   ],
+   [
+    2,
+    142,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    11,
+    0
+   ],
+   [
+    0,
+    0,
+    0,
+    11
+   ]
+  ],
+  "classes": [
+   "hip_ap",
+   "hip_lat",
+   "knee_ap",
+   "knee_lat"
+  ]
+ },
+ "films_on_disk": [
+  {
+   "film": "clinical_xray_biplanar_femur_ap.png",
+   "kind": "real hip film (screenshot, femur demo case)",
+   "expected": "hip_ap",
+   "predicted": "hip_lat",
+   "joint_ok": true,
+   "view_ok": false,
+   "p_joint": 0.954
+  },
+  {
+   "film": "clinical_xray_biplanar_femur_lat.png",
+   "kind": "real hip film (screenshot, femur demo case)",
+   "expected": "hip_lat",
+   "predicted": "hip_lat",
+   "joint_ok": true,
+   "view_ok": true,
+   "p_joint": 0.964
+  },
+  {
+   "film": "patient film (real pelvis film (phone photo))",
+   "kind": "real pelvis film (phone photo)",
+   "expected": "hip_ap",
+   "predicted": "hip_ap",
+   "joint_ok": true,
+   "view_ok": true,
+   "p_joint": 0.946
+  },
+  {
+   "film": "patient film (real frog-leg hip film (phone photo))",
+   "kind": "real frog-leg hip film (phone photo)",
+   "expected": "hip_lat",
+   "predicted": "hip_lat",
+   "joint_ok": true,
+   "view_ok": true,
+   "p_joint": 0.967
+  },
+  {
+   "film": "patient film (real frog-leg hip film (phone photo))",
+   "kind": "real frog-leg hip film (phone photo)",
+   "expected": "hip_lat",
+   "predicted": "hip_ap",
+   "joint_ok": true,
+   "view_ok": false,
+   "p_joint": 0.592
+  },
+  {
+   "film": "knee_left_front_AP.png",
+   "kind": "simulated knee film (VSD test person)",
+   "expected": "knee_ap",
+   "predicted": "knee_ap",
+   "joint_ok": true,
+   "view_ok": true,
+   "p_joint": 0.978
+  },
+  {
+   "film": "sim_xray_biplanar_knee_019_l_lat.png",
+   "kind": "simulated knee film saved sideways (preview image)",
+   "expected": "knee_lat",
+   "predicted": "knee_lat",
+   "joint_ok": true,
+   "view_ok": true,
+   "p_joint": 0.982
+  },
+  {
+   "film": "knee_left_side_LAT.png",
+   "kind": "simulated knee film (VSD test person)",
+   "expected": "knee_lat",
+   "predicted": "knee_lat",
+   "joint_ok": true,
+   "view_ok": true,
+   "p_joint": 0.984
+  },
+  {
+   "film": "hip_pelvis_front_AP.png",
+   "kind": "simulated pelvis film (TotalSeg test person)",
+   "expected": "hip_ap",
+   "predicted": "hip_ap",
+   "joint_ok": true,
+   "view_ok": true,
+   "p_joint": 0.981
+  },
+  {
+   "film": "hip_pelvis_side_LAT.png",
+   "kind": "simulated pelvis film (TotalSeg test person)",
+   "expected": "hip_lat",
+   "predicted": "hip_lat",
+   "joint_ok": true,
+   "view_ok": true,
+   "p_joint": 0.986
+  }
+ ],
+ "note": "Simulated test = held-out people, images made from CT (no augmentation at test). No real knee film was available, so knee accuracy on real films is not measured."
+}

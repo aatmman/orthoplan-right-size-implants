@@ -1,15 +1,3 @@
----
-title: OrthoPlan X-ray to 3D
-emoji: 🦴
-colorFrom: blue
-colorTo: indigo
-sdk: docker
-app_port: 7860
-pinned: false
-license: gpl-3.0
-short_description: Front + side X-ray to 3D femur, pelvis or knee (demo-grade)
----
-
 # OrthoPlan X-ray to 3D
 
 Turns a **front (AP) and a side (lateral) X-ray of the same patient** into a 3D femur, pelvis or knee (STL),
@@ -18,6 +6,8 @@ with the measurements the OrthoPlan planner uses. One X-ray is never enough for 
 **Approximate, demo-grade. Decision-support prototype, not for clinical use.**
 
 ## API
+
+Runs on our own server (Oracle Cloud free VM) behind Caddy (HTTPS). Setup: `bash setup_server.sh`.
 
 `POST /reconstruct` (multipart form)
 
@@ -28,7 +18,7 @@ with the measurements the OrthoPlan planner uses. One X-ray is never enough for 
 | `marks` | JSON with the user's marks, in image pixels (see below) |
 | `side` | `left` or `right` (femur and knee) |
 | `ap_mm_px`, `lat_mm_px` | optional pixel spacing in mm; without it the scale is estimated |
-| header `x-api-key` | required if the Space secret `SPACE_API_KEY` is set |
+| header `x-api-key` | required; the value of `SPACE_API_KEY` in the server's `.env` |
 
 Marks:
 - femur: `{"ap_head": "x,y,r", "lat_head": "x,y,r"}` (femoral head circle on each film)

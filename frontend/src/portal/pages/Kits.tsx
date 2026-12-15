@@ -371,8 +371,8 @@ export function KitDrawer({ id, onClose, onChanged }: { id: string | null; onClo
               <div>
                 <dt className="text-xs text-ink-secondary">Planning case</dt>
                 <dd className="mt-0.5">
-                  {user!.role === "surgeon" ? (
-                    <a className="font-mono text-primary hover:underline" href={`#/app/plan?case=${k.case_id}`}>{k.case_id}</a>
+                  {user!.role === "surgeon" && /^PC-/i.test(k.case_id) ? (
+                    <a className="font-mono text-primary hover:underline" href={`#/app/patients?id=${k.case_id}`}>{k.case_id}</a>
                   ) : (
                     <span className="font-mono text-ink">{k.case_id}</span>
                   )}

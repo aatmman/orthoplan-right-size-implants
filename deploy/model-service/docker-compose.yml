@@ -1,0 +1,22 @@
+# Model service + Caddy (automatic free HTTPS certificate). Started by setup_server.sh.
+services:
+  model:
+    build: .
+    restart: unless-stopped
+    environment:
+      SPACE_API_KEY: ${SPACE_API_KEY:?set SPACE_API_KEY in .env}
+    expose: ["8000"]
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [model]
+volumes:
+  caddy_data:
+  caddy_config:
