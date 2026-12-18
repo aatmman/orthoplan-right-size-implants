@@ -72,7 +72,11 @@ export function InventoryPage() {
         }
       />
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Units" value={units.length} />
+        <Stat
+          label="Units on hand"
+          value={units.filter((u) => ["in_stock", "in_kit", "quarantined"].includes(u.status)).length}
+          hint={`in stock, in kits or quarantined · ${units.filter((u) => u.status === "implanted").length} implanted, ${units.filter((u) => u.status === "missing").length} missing`}
+        />
         <Stat label="In stock" value={units.filter((u) => u.status === "in_stock").length} />
         <Stat label={`At reprocess limit (≥ ${data.reprocess_limit})`} value={units.filter((u) => u.status === "in_stock" && u.at_reprocess_limit).length} tone="bad" />
         <Stat label="Idle 45+ days" value={units.filter((u) => u.status === "in_stock" && u.idle_days >= 45).length} hint="capital tied up — candidates to move" tone="warn" />
@@ -265,7 +269,7 @@ export function InvoicesPage() {
       </div>
       <Panel
         pad={false}
-        title={`${inv.length} invoices`}
+        title={`${inv.length} invoice${inv.length === 1 ? "" : "s"}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative w-56">

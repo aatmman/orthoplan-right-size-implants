@@ -58,7 +58,7 @@ function Routes() {
   useEffect(() => {
     if (path.startsWith("/")) window.scrollTo(0, 0); // "#impact"-style anchors on the home page keep their scroll
   }, [path]);
-  if (path === "/login" || path === "/register" || path === "/forgot") return <AuthPage mode={path.slice(1) as "login" | "register" | "forgot"} />;
+  if (path === "/login" || path === "/register" || path === "/forgot") return <AuthPage key={path} mode={path.slice(1) as "login" | "register" | "forgot"} />;
   if (path.startsWith("/app")) return <PortalRoutes path={path} params={params} />;
   return <App mode="landing" onEnterPortal={() => (user ? navigate(user.role === "surgeon" ? "/app/patients" : "/app") : navigate("/login"))} />;
 }

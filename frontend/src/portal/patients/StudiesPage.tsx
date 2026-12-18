@@ -238,10 +238,11 @@ function StudyWorkspace({ id }: { id: string }) {
               <button
                 key={s.key}
                 disabled={!reachable}
+                title={reachable ? undefined : `Finish "${STEPS[i - 1].label}" first`}
                 onClick={() => setStep(s.key)}
                 className={cx(
                   "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-medium transition",
-                  step === s.key ? "bg-[#1E40AF] text-white" : reachable ? "text-ink-secondary hover:bg-[#F1F4FA]" : "cursor-not-allowed text-ink-muted/50",
+                  step === s.key ? "bg-[#1E40AF] text-white" : reachable ? "text-ink-secondary hover:bg-[#F1F4FA]" : "cursor-not-allowed text-ink-muted opacity-50",
                 )}
               >
                 {done[s.key] && step !== s.key ? <CheckCircle2 className="h-3.5 w-3.5 text-success" /> : <span className="font-mono text-[11px] opacity-70">{i + 1}</span>}

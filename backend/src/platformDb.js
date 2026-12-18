@@ -1,12 +1,12 @@
 // Platform database: organisations, users, implant units, kit requests and their lifecycle.
-// SQLite (node:sqlite) locally; the same tables are in backend/schema.postgres.sql for Postgres hosting.
+// SQLite (node:sqlite) working copy; Supabase Postgres holds the real data when configured (supabaseSync.js, supabase/schema.sql).
 // All seeded organisations, people, prices and usage are SYNTHETIC demo data.
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { hashPassword } from "./auth.js";
 
-const DATA_DIR = path.resolve(process.cwd(), "..", "data");
+const DATA_DIR = process.env.DATA_DIR || path.resolve(process.cwd(), "..", "data");
 const DB_PATH = process.env.PLATFORM_DB || path.join(DATA_DIR, "platform.db");
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
 
@@ -117,7 +117,7 @@ export function updateProfile(user, { name, title } = {}) {
 }
 
 export function createUser({ name, email, password, org_id, role, title = "" }) {
-  const org = one("SELECT * FROM organizations WHERE id = ?", org_id);
+  const org = one("SELECT * FROM organizations WHERE id = ?", String(org_id ?? ""));
   if (!org) throw httpError(400, "Choose your organisation.");
   if (!ROLE_FOR_ORG[org.type].includes(role)) throw httpError(400, "That role does not exist for this organisation.");
   if (!name || String(name).trim().length < 2) throw httpError(400, "Enter your full name.");
@@ -126,7 +126,7 @@ export function createUser({ name, email, password, org_id, role, title = "" }) 
   if (getUserByEmail(email)) throw httpError(409, "An account with this email already exists.");
   const id = `U${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   run("INSERT INTO users (id, org_id, name, email, role, title, password_hash, created_at) VALUES (?,?,?,?,?,?,?,?)",
-    id, org_id, String(name).trim(), String(email).trim().toLowerCase(), role, title, hashPassword(password), nowIso());
+    id, org.id, String(name).trim().slice(0, 80), String(email).trim().toLowerCase(), role, String(title ?? "").slice(0, 80), hashPassword(password), nowIso());
   return getUserById(id);
 }
 
@@ -179,7 +179,7 @@ export function listKits(user, { status, limit = 500 } = {}) {
   const p = [];
   if (user.role === "distributor_ops") { where = "distributor_id = ?"; p.push(user.org_id); }
   else if (user.role !== "manufacturer_ops") { where = "hospital_id = ?"; p.push(user.org_id); }
-  if (status) { where += ` AND status IN (${status.split(",").map(() => "?").join(",")})`; p.push(...status.split(",")); }
+  if (status) { const st = String(status).split(","); where += ` AND status IN (${st.map(() => "?").join(",")})`; p.push(...st); }
   return all(`SELECT * FROM kit_requests WHERE ${where} ORDER BY surgery_at DESC LIMIT ${Math.max(1, Math.min(100000, Number(limit) || 500))}`, ...p).map(decorateKit);
 }
 
@@ -214,18 +214,19 @@ export function createKit(user, body, at) {
   const predicted = Number(body.predicted_size);
   if (!Number.isInteger(predicted) || predicted < 1 || predicted > FULL_TRAY_UNITS) throw httpError(400, `Predicted size id must be 1–${FULL_TRAY_UNITS}.`);
   const confidence = ["high", "medium", "low"].includes(body.confidence) ? body.confidence : "medium";
-  const dist = one("SELECT * FROM organizations WHERE id = ? AND type = 'distributor'", body.distributor_id);
+  const dist = one("SELECT * FROM organizations WHERE id = ? AND type = 'distributor'", String(body.distributor_id ?? ""));
   if (!dist) throw httpError(400, "Choose a distributor.");
   if (!body.surgery_at || Number.isNaN(Date.parse(body.surgery_at))) throw httpError(400, "Enter the surgery date and time.");
   if (!body.patient_ref || String(body.patient_ref).trim().length < 3) throw httpError(400, "Enter a patient reference (hospital MRN or case number).");
-  const sizes = Array.isArray(body.sizes) && body.sizes.length ? body.sizes.map(Number) : recommendSizes(predicted, confidence);
+  const sizes = Array.isArray(body.sizes) && body.sizes.length ? [...new Set(body.sizes.map(Number))].sort((a, b) => a - b) : recommendSizes(predicted, confidence);
+  if (!sizes.every((s) => Number.isInteger(s) && s >= 1 && s <= FULL_TRAY_UNITS)) throw httpError(400, `Kit sizes must be size ids 1–${FULL_TRAY_UNITS}.`);
   const id = nextKitId();
   const created = at || nowIso();
   run(`INSERT INTO kit_requests (id, hospital_id, distributor_id, surgeon_id, patient_ref, procedure, side, surgery_at, case_id,
        predicted_size, confidence, sizes_json, notes, status, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?, 'requested', ?)`,
-    id, user.org_id, dist.id, user.id, String(body.patient_ref).trim(), body.procedure || "Primary total hip arthroplasty",
-    body.side === "left" ? "left" : "right", iso(body.surgery_at), body.case_id || null, predicted, confidence,
-    JSON.stringify(sizes), String(body.notes || ""), created);
+    id, user.org_id, dist.id, user.id, String(body.patient_ref).trim().slice(0, 60), String(body.procedure || "Primary total hip arthroplasty").slice(0, 120),
+    body.side === "left" ? "left" : "right", iso(body.surgery_at), body.case_id ? String(body.case_id) : null, predicted, confidence,
+    JSON.stringify(sizes), String(body.notes || "").slice(0, 2000), created);
   logEvent({ at: created, kit_id: id, user, type: "requested", message: `Requested sizes ${sizes.join(", ")} (predicted ${predicted}, ${confidence} confidence)` });
   return id;
 }
@@ -326,7 +327,7 @@ export function reconcileKit(user, id, missingUnitIds = [], at) {
   const k = requireKit(user, id, ["returned"], ["distributor_ops"]);
   const t = at || nowIso();
   return tx(() => {
-    const missing = new Set(missingUnitIds);
+    const missing = new Set(Array.isArray(missingUnitIds) ? missingUnitIds : []);
     const items = all("SELECT * FROM kit_items WHERE kit_id=?", k.id);
     for (const it of items) {
       if (it.state === "returned" && missing.has(it.unit_id)) {
@@ -411,7 +412,7 @@ export function listInventory(user, { status, size } = {}) {
   const p = [];
   if (user.role === "distributor_ops") { where = "u.owner_org = ?"; p.push(user.org_id); }
   else if (user.role !== "manufacturer_ops") { where = "u.location_org = ? AND u.status IN ('in_kit','implanted')"; p.push(user.org_id); }
-  if (status) { where += " AND u.status = ?"; p.push(status); }
+  if (status) { where += " AND u.status = ?"; p.push(String(status)); }
   if (size) { where += " AND u.size_id = ?"; p.push(Number(size)); }
   const today = Date.now();
   return all(`SELECT u.*, p.size_label, p.sku, o.name AS owner_name, l.name AS location_name FROM units u JOIN products p ON p.size_id=u.size_id
@@ -443,7 +444,8 @@ export function traceLot(user, lot) {
 
 export function initiateRecall(user, lot, reason) {
   if (user.role !== "manufacturer_ops") throw httpError(403, "Only the manufacturer can start a recall.");
-  if (!lot || !reason) throw httpError(400, "Enter the lot and the reason.");
+  if (!lot || !reason || typeof lot !== "string" || !String(reason).trim()) throw httpError(400, "Enter the lot and the reason.");
+  reason = String(reason).slice(0, 500);
   const units = all("SELECT * FROM units WHERE lot=?", lot);
   if (!units.length) throw httpError(404, "No units with that lot.");
   return tx(() => {

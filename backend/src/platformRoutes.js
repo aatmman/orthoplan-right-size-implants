@@ -154,7 +154,7 @@ export function platformRouter() {
       kit_id = P.createKit(req.user, {
         predicted_size: Math.round(Number(plan.hip.stem)) + 1, confidence: "medium", sizes, distributor_id: b.distributor_id,
         surgery_at: b.surgery_at, patient_ref: c.patient_ref, side: c.side, case_id: c.id, procedure: c.procedure || "Primary total hip arthroplasty",
-        notes: `Cups ${(plan.hip.kit_cups || []).join("/")} mm · head ${plan.hip.head_mm} mm (${plan.hip.head_family_name || ""}) · ${b.notes || ""}`.trim(),
+        notes: [`Cups ${(plan.hip.kit_cups || []).join("/")} mm`, `head ${plan.hip.head_mm} mm${plan.hip.head_family_name ? ` (${plan.hip.head_family_name})` : ""}`, String(b.notes || "").trim()].filter(Boolean).join(" · "),
       });
     } else if (!plan.knee && !plan.hip) throw Object.assign(new Error("Save a 3D plan first."), { status: 400 });
     const kit_request = { kit_id, distributor_id: b.distributor_id, surgery_at: b.surgery_at, items: b.items || [], notes: b.notes || "", at: new Date().toISOString(), tracked: !!kit_id };

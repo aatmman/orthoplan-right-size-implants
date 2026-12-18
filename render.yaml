@@ -11,21 +11,17 @@ services:
         generateValue: true
       - key: FRONTEND_ORIGIN
         sync: false        # your Vercel address, e.g. https://orthoplan.vercel.app
-      - key: SUPABASE_URL
+      - key: SUPABASE_URL          # database: run supabase/schema.sql in Supabase first
         sync: false
       - key: SUPABASE_SERVICE_KEY
         sync: false
-      - key: SUPABASE_BUCKET
-        value: orthoplan-db
       - key: GROQ_API_KEY
         sync: false
       - key: GEMINI_API_KEY
         sync: false
       - key: HF_TOKEN
         sync: false
-      - key: MODEL_SERVICE_URL
-        sync: false
-      - key: MODEL_SERVICE_KEY
-        sync: false
+      # MODEL_SERVICE_URL / MODEL_SERVICE_KEY: leave UNSET. The Mac publishes the X-ray -> 3D service address in
+      # Supabase (scripts/serve_models_online.sh) and the backend picks it up automatically.
       - key: DEMO_PASSWORD
         sync: false

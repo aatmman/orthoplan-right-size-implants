@@ -158,6 +158,20 @@ export function useApi<T>(path: string | null, deps: unknown[] = []) {
   return { data, error, loading, reload: () => setTick((t) => t + 1) };
 }
 
+type Org = { id: string; name: string; city: string; region?: string };
+/** Distributors for a kit request, with the one serving the user's own region first (the usual supplier). */
+export function useDistributors() {
+  const { user } = useSession();
+  const { data: d } = useApi<{ organizations: Org[] }>("/organizations?type=distributor");
+  const { data: h } = useApi<{ organizations: Org[] }>(user?.org_type === "hospital" ? "/organizations?type=hospital" : null);
+  return useMemo(() => {
+    if (!d) return null;
+    const region = h?.organizations.find((o) => o.id === user?.org_id)?.region;
+    const list = [...d.organizations].sort((a, b) => Number(b.region === region) - Number(a.region === region));
+    return { organizations: list };
+  }, [d, h, user?.org_id]);
+}
+
 export const ROLE_LABEL: Record<Role, string> = {
   surgeon: "Surgeon",
   hospital_ops: "OT / CSSD operations",

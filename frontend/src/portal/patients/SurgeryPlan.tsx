@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { AlertTriangle, ArrowLeft, Bot, CheckCircle2, ClipboardList, Loader2, Printer, ShieldCheck, Sparkles, Truck } from "lucide-react";
-import { useApi, useSession } from "../session";
+import { useDistributors, useSession } from "../session";
 import { navigate } from "../router";
 import { cx, ErrorNote, fmtDateTime, Loading } from "../ui";
 import { AskAssistant } from "./AskAssistant";
@@ -216,7 +216,7 @@ export function SurgeryPlan({ c, onCase, onBack }: { c: PatientCase; onCase: (c:
 
 function KitRequest({ c, onCase }: { c: PatientCase; onCase: (c: PatientCase) => void }) {
   const { api, user } = useSession();
-  const { data: orgs } = useApi<{ organizations: { id: string; name: string; city: string }[] }>("/organizations?type=distributor");
+  const orgs = useDistributors();
   const pad = (n: number) => String(n).padStart(2, "0");
   const d0 = new Date(Date.now() + 4 * 86400000);
   d0.setHours(9, 0, 0, 0);
@@ -233,7 +233,7 @@ function KitRequest({ c, onCase }: { c: PatientCase; onCase: (c: PatientCase) =>
   const items: string[] = k
     ? [`Femoral ${k.family_name} sizes ${(k.kit_femur || []).join(", ")}`, `Tibial trays ${(k.kit_tray || []).join(", ")}`, `Inserts ${(k.kit_inserts || []).join(", ")} mm`, ...(k.patella ? [`Patella button ${k.patella_mm} mm`] : []), k.fixation === "uncemented" ? "No cement" : "Bone cement ×2"]
     : h
-      ? [`${h.stem_family_name} stems ${(h.kit_stems || []).join(", ")}`, `${h.cup_family_name} ${(h.kit_cups || []).join(", ")} mm + liners`, `${h.head_family_name} ${h.head_mm} mm (neck −4/0/+4)`, ...((h.numbers?.screws || []).length ? [`Screws 6.5 mm: ${h.numbers.screws.map((s: any) => s.length_mm).join(", ")} mm + spares`] : []), ...(h.stem_fixation === "cemented" ? ["Bone cement ×2, restrictor, centraliser"] : [])]
+      ? [`${String(h.stem_family_name || "").replace(/\s+stem$/i, "")} stems ${(h.kit_stems || []).join(", ")}`, `${h.cup_family_name} ${(h.kit_cups || []).join(", ")} mm + liners`, `${h.head_family_name} ${h.head_mm} mm (neck −4/0/+4)`, ...((h.numbers?.screws || []).length ? [`Screws 6.5 mm: ${h.numbers.screws.map((s: any) => s.length_mm).join(", ")} mm + spares`] : []), ...(h.stem_fixation === "cemented" ? ["Bone cement ×2, restrictor, centraliser"] : [])]
       : [];
   const req = c.plan?.kit_request;
   const send = async () => {
@@ -278,7 +278,7 @@ function KitRequest({ c, onCase }: { c: PatientCase; onCase: (c: PatientCase) =>
           <div className="rounded-lg border border-[#CFEBDD] bg-[#F3FBF7] px-3 py-2">
             <div className="font-semibold text-ink">Kit requested for {fmtDateTime(req.surgery_at)}</div>
             {(k || h)?.saved_at && req.at && (k || h).saved_at > req.at && <div className="mt-1 rounded bg-[#FFFAEE] px-2 py-1 text-[11.5px] text-[#92400E]">The 3D plan changed after this request. Cancel and send a new request so the kit matches.</div>}
-            <div className="text-[11.5px] text-ink-secondary">{req.tracked ? `Tracked kit ${req.kit_id}: stock, QR scans and returns are followed in Kits.` : "Knee parts / this stem family are not in the stock system yet: the list is saved on the case for the distributor."}</div>
+            <div className="text-[11.5px] text-ink-secondary">{req.tracked ? `Tracked kit ${req.kit_id}: stock, QR scans and returns are followed in Kits.` : `${k ? "Knee parts are" : "This implant family is"} not in the demo stock system yet, so no tracked kit was made. The list is saved on the case for the distributor.`}</div>
             <div className="mt-2 flex flex-wrap gap-2">
               {req.kit_id && (
                 <button className="btn btn-secondary btn-sm" onClick={() => navigate("/app/kits", { id: req.kit_id })}>

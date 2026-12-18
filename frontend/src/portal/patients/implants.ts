@@ -58,7 +58,16 @@ export const HEAD_FAMILIES: Family[] = [
   { id: "cocr_head", name: "CoCr head", part: "head", design: "22.2 / 28 / 32 / 36 mm; several neck lengths", fixation: "either", material: "cocr", materialText: "Polished CoCrMo", goodFor: ["elderly, lower demand", "22.2 mm needed for small cups"], watch: ["avoid with proven cobalt/nickel allergy"], url: `${OV}cocr-head/` },
 ];
 
-const has = (c: PatientCase, re: RegExp) => (c.analysis?.risk_flags || []).some((f) => re.test(f.text)) || re.test(c.history_text || "");
+/** True if the text mentions the pattern and the mention is not negated ("no metal allergy", "denies nickel allergy"). */
+const mentions = (text: string, re: RegExp) => {
+  const g = new RegExp(re.source, re.flags.includes("g") ? re.flags : re.flags + "g");
+  for (const m of text.matchAll(g)) {
+    const before = text.slice(Math.max(0, (m.index || 0) - 40), m.index || 0);
+    if (!/\b(no|not|denies|denied|without|nil|negative for|never)\b[^.;,\n]*$/i.test(before)) return true;
+  }
+  return false;
+};
+const has = (c: PatientCase, re: RegExp) => (c.analysis?.risk_flags || []).some((f) => mentions(f.text, re)) || mentions(c.history_text || "", re);
 
 export interface Pick {
   id: string;
@@ -72,8 +81,11 @@ export function pickKnee(c: PatientCase): Pick {
   if (/revision/i.test(c.procedure || "")) return { id: "genius_evocon", why: ["revision knee: needs a constrained design with stems/augments"] };
   const allergy = has(c, /metal allerg|nickel|cobalt/i);
   const deform = (() => {
-    const m = (c.history_text || "").match(/(\d{2})\s*(°|deg|degrees?)?\s*(of\s+)?(varus|valgus)/i);
-    return m ? Number(m[1]) : 0;
+    const t = c.history_text || "";
+    const m = t.match(/(\d{1,2})\s*(°|deg|degrees?)?\s*(of\s+)?(varus|valgus)/i);
+    if (m) return Number(m[1]);
+    const n = t.match(/(varus|valgus)\s*(deformity\s*)?(of\s*)?(\d{1,2})\s*(°|deg)/i); // "varus 18 degrees"
+    return n ? Number(n[4]) : 0;
   })();
   const ra = has(c, /rheumatoid/i);
   const pcl = has(c, /pcl (tear|deficien|rupture)|posterior cruciate/i);
@@ -98,7 +110,7 @@ export function pickKnee(c: PatientCase): Pick {
 export function pickHip(c: PatientCase): { stem: Pick; cup: Pick; head: Pick } {
   const age = Number(c.age) || 0;
   const weak = has(c, /osteopor|osteopen|weak bone/i);
-  const fracture = has(c, /fracture/i);
+  const fracture = has(c, /(?<!periprosthetic\s)(?<!risk of\s)fracture/i); // a hip fracture now, not "risk of periprosthetic fracture"
   const revision = /revision/i.test(c.procedure || "");
   const allergy = has(c, /metal allerg|nickel|cobalt/i);
   const dislocRisk = age >= 75 || has(c, /parkinson|stroke|dementia|neuromuscular|alcohol/i) || revision;

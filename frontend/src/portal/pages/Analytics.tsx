@@ -16,7 +16,7 @@ export function AnalyticsPage() {
     <>
       <PageHeader title="Analytics" subtitle={`Completed cases for ${scope}. Every number is computed from the recorded kit lifecycle, not entered by hand.`} />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat icon={Gauge} label="Kit utilisation" value={fmtPct(a.utilisation_pct)} hint={`${a.units_used} implanted / ${a.units_shipped} shipped (full tray ≈ 3%)`} />
+        <Stat icon={Gauge} label="Kit utilisation" value={fmtPct(a.utilisation_pct)} hint={`${a.units_used} implanted / ${a.units_shipped} shipped (full ${a.full_tray_units}-size tray ≈ ${a.full_tray_equivalent ? Math.round((a.units_used / a.full_tray_equivalent) * 100) : Math.round(100 / (a.full_tray_units || 9))}%)`} />
         <Stat icon={Leaf} label="Units not shipped" value={a.units_avoided.toLocaleString("en-IN")} hint={`vs ${a.full_tray_equivalent.toLocaleString("en-IN")} with ${a.full_tray_units}-size trays`} tone="good" />
         <Stat icon={Target} label="Kit contained the size used" value={fmtPct(a.kit_hit_rate_pct)} hint="otherwise an emergency supply was needed" />
         <Stat icon={Clock} label="On-time arrivals" value={fmtPct(a.on_time_pct)} hint={`≥ ${a.late_threshold_hours} h before surgery`} />

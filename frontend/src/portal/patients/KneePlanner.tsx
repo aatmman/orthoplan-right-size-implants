@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { ArrowRight, CheckCircle2, ChevronDown, Compass, Loader2, RotateCcw, Save, Sparkles, Wand2 } from "lucide-react";
 import { AnatomyViewer3D, exportViewerPng, type BoneDisplay, type Section, type ViewPreset } from "../../components/AnatomyViewer3D";
@@ -267,13 +267,26 @@ export function KneePlanner({ c, save, onNext, readOnly, nextLabel }: { c: Patie
     setSel(null);
   });
 
+  // A new plan opens the way Auto-align would place it: if posterior referencing notches the front of the femur,
+  // shift forward (up to 4 mm). A saved plan keeps the surgeon's values.
+  const startShift = useRef(!!saved0?.align);
+  useEffect(() => {
+    if (startShift.current || !g || !auto || fem !== auto.femur) return;
+    startShift.current = true;
+    const notch0 = g.cuts.anterior + al.apShift;
+    if (notch0 > 0.5) setAl((a) => ({ ...a, apShift: Math.min(4, Math.round(notch0 * 2) / 2) }));
+  }, [g, auto, fem]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (err) return <ErrorNote>{err}</ErrorNote>;
   if (!k || !auto || !g || (ownKnee && !Object.keys(ownUrls).length)) return <Loading label="Loading 3D knee…" />;
 
   const runAuto = () => {
     let a = { ...auto.align };
     // rule: posterior referencing; if that would notch the front of the femur, shift forward (anterior referencing) up to 4 mm
-    if (g.cuts.anterior > 0.5) a = { ...a, apShift: Math.min(4, Math.round(g.cuts.anterior * 2) / 2) };
+    // notch with no forward shift (the current view may already be shifted; pressing twice must give the same result)
+    const notch0 = g.cuts.anterior + al.apShift;
+    if (fem === auto.femur && notch0 > 0.5) a = { ...a, apShift: Math.min(4, Math.round(notch0 * 2) / 2) };
+    else if (fem !== auto.femur && g.cuts.anterior > 0.5) a = { ...a, apShift: Math.min(4, Math.round(g.cuts.anterior * 2) / 2) };
     setAl(a);
     setFem(auto.femur);
     setTray(auto.tray);
@@ -558,7 +571,7 @@ export function KneePlanner({ c, save, onNext, readOnly, nextLabel }: { c: Patie
               {family === pick.id ? <span className="rounded-full bg-[#F1F5FF] px-2 py-0.5 text-[10.5px] font-semibold text-[#1E40AF]">Assistant pick</span> : <button className="text-[11px] font-medium text-[#1E40AF] hover:underline" onClick={() => setFamily(pick.id)}>Use assistant pick</button>}
             </div>
             <select
-              className="input h-9 w-full text-[13px]"
+              className="input h-9 w-full py-0 text-[13px]"
               value={family}
               onChange={(e) => {
                 setFamily(e.target.value);
@@ -714,7 +727,7 @@ export function KneePlanner({ c, save, onNext, readOnly, nextLabel }: { c: Patie
 
           <SavedVersions items={history} onLoad={loadVersion} />
           <AskAssistant
-            context={{ activeView: "knee_planner", case: { procedure: c.procedure, side: c.side, age: c.age, risk_flags: flags.map((f) => f.text) }, knee: { implant: { family: fam.name, material: fam.materialText, fixation: fam.fixation }, bone: k.measurements, chosen: { femur: fem, tray, insert_mm: g.ins, patella: patella ? g.pat.d : null }, alignment: al, cuts: numbers, fit_mm: g.fit, compatible: g.compatible, accuracy: k.accuracy_reference } }}
+            context={{ activeView: "knee_planner", case: { procedure: c.procedure, side: c.side, age: c.age, risk_flags: flags.map((f) => f.text) }, knee: { implant: { family: fam.name, material: fam.materialText, fixation: fam.fixation }, bone: k.measurements, chosen: { femur: fem, tray, insert_mm: g.ins, patella: patella ? g.pat.d : null }, alignment: al, cuts: numbers, fit_mm: g.fit, fit_mm_meaning: "implant size minus bone size; negative = implant smaller than the bone (no overhang), positive = implant bigger (overhang)", compatible: g.compatible, accuracy: k.accuracy_reference } }}
             suggestions={["Is this tray size right?", "Why this insert thickness?", "What can go wrong with these cuts?"]}
           />
           <p className="text-[10.5px] leading-snug text-ink-muted">Decision-support prototype, not for clinical use. 3D from two X-rays (front + side). {k.licence}.</p>

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Check, Clock, Plus, Search } from "lucide-react";
-import { useApi, useSession } from "../session";
+import { useApi, useDistributors, useSession } from "../session";
 import { navigate } from "../router";
 import {
   cx,
@@ -81,6 +81,14 @@ const FILTERS: { id: string; label: string; statuses?: string }[] = [
 ];
 
 /** Which lifecycle step the signed-in role is responsible for, per kit status. */
+/** The activity log stores internal size ids (1..9); show the company's size numbers (0..8) like the rest of the page. */
+const showSizes = (m: string) =>
+  m
+    .replace(/^Requested sizes ([\d, ]+) \(predicted (\d+)/, (_, list: string, p: string) => `Requested sizes ${list.split(",").map((x) => sizeNo(Number(x.trim()))).join(", ")} (predicted ${sizeNo(Number(p))}`)
+    .replace(/\(size (\d+), lot/g, (_, id: string) => `(size ${sizeNo(Number(id))}, lot`)
+    .replace(/-(\d+(?:\.\d+)?) h before surgery/g, "$1 h after the surgery time")
+    .replace(/Emergency supply of size (\d+)/, (_, id: string) => `Emergency supply of size ${sizeNo(Number(id))}`);
+
 export function needsAction(role: string, status: string) {
   if (role === "distributor_ops") return ["requested", "accepted", "packed", "returned"].includes(status);
   if (role === "hospital_ops") return ["dispatched", "received", "used"].includes(status);
@@ -188,7 +196,7 @@ export function KitsPage({ params }: { params: URLSearchParams }) {
                 </Td>
                 <Td>{isDist || user!.role === "manufacturer_ops" ? k.hospital_name : k.surgeon_name}</Td>
                 <Td mono>
-                  {k.sizes.join(" · ")}
+                  {k.sizes.map(sizeNo).join(" · ")}
                   {k.confidence === "low" && <Pill tone="warn">±2</Pill>}
                 </Td>
                 <Td>
@@ -363,11 +371,11 @@ export function KitDrawer({ id, onClose, onChanged }: { id: string | null; onClo
             </div>
             {k.received_hours_before !== null && (
               <div>
-                <dt className="text-xs text-ink-secondary">Arrived before surgery</dt>
-                <dd className={cx("mt-0.5", k.late ? "font-medium text-danger" : "text-ink")}>{k.received_hours_before} h</dd>
+                <dt className="text-xs text-ink-secondary">{k.received_hours_before < 0 ? "Arrived after surgery time" : "Arrived before surgery"}</dt>
+                <dd className={cx("mt-0.5", k.late ? "font-medium text-danger" : "text-ink")}>{Math.abs(Math.round(k.received_hours_before * 10) / 10)} h{k.received_hours_before < 0 ? " late" : ""}</dd>
               </div>
             )}
-            {k.case_id && (
+            {k.case_id && /^PC-/i.test(k.case_id) && (
               <div>
                 <dt className="text-xs text-ink-secondary">Planning case</dt>
                 <dd className="mt-0.5">
@@ -475,7 +483,7 @@ export function KitDrawer({ id, onClose, onChanged }: { id: string | null; onClo
               {k.events.map((e, i) => (
                 <li key={i} className="relative">
                   <span className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full bg-line-strong" />
-                  <div className="text-sm text-ink">{e.message}</div>
+                  <div className="text-sm text-ink">{showSizes(e.message)}</div>
                   <div className="text-xs text-ink-muted">
                     {fmtDateTime(e.ts)}
                     {e.user_name ? ` · ${e.user_name}` : ""}
@@ -514,7 +522,7 @@ export function KitRequestForm({
   onCreated: (id: string) => void;
 }) {
   const { api } = useSession();
-  const { data: orgs } = useApi<{ organizations: { id: string; name: string; city: string }[] }>("/organizations?type=distributor");
+  const orgs = useDistributors();
   const tomorrow = new Date(Date.now() + 4 * 86400000);
   tomorrow.setHours(9, 0, 0, 0);
   const pad = (n: number) => String(n).padStart(2, "0");

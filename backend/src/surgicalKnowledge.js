@@ -11,6 +11,10 @@ import { redact } from "./intakeAI.js";
 const LABELS = ["Decision-support prototype, not for clinical use", "approximate, demo-grade"];
 const SOURCE_NOTE =
   "General textbook technique (mechanical alignment, measured resection; posterior-approach THA). Not Orthovasive's own surgical technique guide — follow the manufacturer's guide and instruments for exact steps.";
+const SOURCE_NOTE_KNEE =
+  "General textbook technique (mechanical alignment, measured resection). Not Orthovasive's own surgical technique guide — follow the manufacturer's guide and instruments for exact steps.";
+const SOURCE_NOTE_HIP =
+  "General textbook technique (posterior-approach THA). Not Orthovasive's own surgical technique guide — follow the manufacturer's guide and instruments for exact steps.";
 
 const f1 = (x) => (x === undefined || x === null || Number.isNaN(Number(x)) ? "—" : Number(x).toFixed(1).replace(/\.0$/, ""));
 const sgn = (x) => (Number(x) > 0 ? `+${f1(x)}` : f1(x));
@@ -97,7 +101,7 @@ export function buildSurgicalPlan(c) {
       risks: KNEE_RISKS,
       have_ready: KNEE_READY,
       alerts: alertsFromCase(c),
-      source_note: SOURCE_NOTE,
+      source_note: SOURCE_NOTE_KNEE,
       labels: LABELS,
     };
   }
@@ -116,7 +120,7 @@ export function buildSurgicalPlan(c) {
       risks: HIP_RISKS,
       have_ready: HIP_READY,
       alerts: alertsFromCase(c),
-      source_note: SOURCE_NOTE,
+      source_note: SOURCE_NOTE_HIP,
       labels: LABELS,
     };
   }

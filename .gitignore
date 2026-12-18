@@ -18,3 +18,4 @@ data/.jwt_secret
 .DS_Store
 ml/xray_inputs/
 logs/
+.model_service_key

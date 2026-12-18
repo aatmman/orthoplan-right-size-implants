@@ -526,7 +526,7 @@ export function App({ mode = "landing", tab, onTabChange, onEnterPortal, renderK
                 active
                   ? "bg-white text-[#1E40AF] shadow-[0_1px_2px_rgba(16,24,40,0.08),0_0_0_1px_rgba(30,64,175,0.12)]"
                   : locked
-                    ? "cursor-not-allowed text-ink-muted/60"
+                    ? "cursor-not-allowed text-ink-muted opacity-60"
                     : "text-ink-secondary hover:text-ink"
               }`}
             >

@@ -7,6 +7,11 @@
 #   3) Backend API + database (Node)                   http://127.0.0.1:4100
 #   4) Website (React)                                 http://localhost:5176   <- open this
 set -uo pipefail
+# Database: by default this local run uses its own SQLite file (data/platform.db), so it works offline and never
+# clashes with the deployed site. Add --cloud to use the shared Supabase database instead (needs SUPABASE_URL and
+# SUPABASE_SERVICE_KEY in .env, and the deployed Render backend should not be in use at the same time).
+DB_MODE=local
+[ "${1:-}" = "--cloud" ] && DB_MODE=supabase
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LOG="$ROOT/logs"; mkdir -p "$LOG"
 cd "$ROOT"
@@ -16,24 +21,25 @@ for p in 8011 7861 4100 5176; do
   if busy $p; then echo "Port $p is already in use. Close the other program (or an old run of this script) first."; exit 1; fi
 done
 
-if [ ! -f dist/model-service/app.py ]; then
-  echo "Packing the model service (first time only, ~1 minute)..."
-  .venv-ml/bin/python deploy/model-service/build_bundle.py > "$LOG/build.log" 2>&1 || { echo "Build failed, see logs/build.log"; exit 1; }
-fi
+# Always repack (takes a few seconds) so the model service matches the latest code in deploy/model-service + ml/.
+.venv-ml/bin/python deploy/model-service/build_bundle.py > "$LOG/build.log" 2>&1 || { echo "Packing the model service failed, see logs/build.log"; exit 1; }
 
 PIDS=()
-cleanup() { echo; echo "Stopping..."; kill "${PIDS[@]}" 2>/dev/null; wait 2>/dev/null; echo "Stopped."; }
-trap cleanup INT TERM EXIT
+cleanup() { [ -n "${CLEANED:-}" ] && return; CLEANED=1; echo; echo "Stopping..."; kill "${PIDS[@]}" 2>/dev/null; wait 2>/dev/null; echo "Stopped."; }
+trap cleanup EXIT
+trap 'exit 0' INT TERM
 
 echo "[1/4] Geometry service..."
 .venv/bin/python -m uvicorn core.api:app --host 127.0.0.1 --port 8011 > "$LOG/geometry.log" 2>&1 & PIDS+=($!)
 
 echo "[2/4] X-ray -> 3D model service..."
-KEY="local-$(openssl rand -hex 8)"
-( cd dist/model-service && SPACE_API_KEY="$KEY" "$ROOT/.venv-ml/bin/python" -m uvicorn app:app --host 127.0.0.1 --port 7861 ) > "$LOG/models.log" 2>&1 & PIDS+=($!)
+KEYFILE="$ROOT/.model_service_key"   # same key as scripts/serve_models_online.sh, so both can share the model service
+[ -s "$KEYFILE" ] || { openssl rand -hex 24 > "$KEYFILE"; chmod 600 "$KEYFILE"; }
+KEY="$(cat "$KEYFILE")"
+( cd dist/model-service && SPACE_API_KEY="$KEY" exec "$ROOT/.venv-ml/bin/python" -m uvicorn app:app --host 127.0.0.1 --port 7861 ) > "$LOG/models.log" 2>&1 & PIDS+=($!)
 
 echo "[3/4] Backend..."
-( cd backend && PORT=4100 GEOMETRY_URL=http://127.0.0.1:8011 MODEL_SERVICE_URL=http://127.0.0.1:7861 MODEL_SERVICE_KEY="$KEY" node src/start.js ) > "$LOG/backend.log" 2>&1 & PIDS+=($!)
+( cd backend && DB_MODE="$DB_MODE" PORT=4100 GEOMETRY_URL=http://127.0.0.1:8011 MODEL_SERVICE_URL=http://127.0.0.1:7861 MODEL_SERVICE_KEY="$KEY" exec node src/start.js ) > "$LOG/backend.log" 2>&1 & PIDS+=($!)
 
 echo "[4/4] Website..."
 API_TARGET=http://127.0.0.1:4100 npm --prefix frontend run dev -- --port 5176 --strictPort > "$LOG/frontend.log" 2>&1 & PIDS+=($!)

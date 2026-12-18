@@ -131,7 +131,7 @@ function CommandPalette({ items, open, onClose }: { items: { label: string; hint
     }
   }, [open]);
   if (!open) return null;
-  const list = items.filter((i) => (i.label + " " + i.hint).toLowerCase().includes(q.trim().toLowerCase()));
+  const list = items.filter((i) => (i.label + " " + i.hint).toLowerCase().includes(q.trim().toLowerCase())).slice(0, 40);
   const go = (i: number) => {
     const it = list[i];
     if (!it) return;
@@ -204,16 +204,22 @@ export function PortalShell({ path, children, flush }: { path: string; children:
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);
   }, []);
+  // Records to jump to, loaded only while the palette is open.
+  const hospital = user?.org_type === "hospital";
+  const { data: paletteCases } = useApi<{ cases: { id: string; patient_ref: string; procedure?: string | null; anatomy?: string }[] }>(paletteOpen && hospital ? "/patients" : null, [paletteOpen]);
+  const { data: paletteKits } = useApi<{ kits: { id: string; patient_ref: string; hospital_name?: string; status: string }[] }>(paletteOpen ? "/kits" : null, [paletteOpen]);
   if (!user) return null;
   const items = navFor(user.role);
   const isActive = (p: string) => (p === "/app" ? path === "/app" || path === "/app/" : path.startsWith(p));
   const current = items.find((i) => isActive(i.path));
   const pageTitle = path.startsWith("/app/settings") ? "Settings" : current?.label;
   const commands = [
-    ...(user.role === "surgeon" ? [{ label: "New patient case", hint: "History → AI review → X-rays → 3D plan", icon: Plus, run: () => navigate("/app/patients") }] : []),
+    ...(user.role === "surgeon" ? [{ label: "New patient case", hint: "History → AI review → X-rays → 3D plan", icon: Plus, run: () => navigate("/app/patients", { new: "1" }) }] : []),
     ...items.map((it) => ({ label: it.label, hint: `Go to ${it.label.toLowerCase()}`, icon: it.icon, run: () => navigate(it.path) })),
     { label: "Account settings", hint: "Profile and password", icon: Settings, run: () => navigate("/app/settings") },
     { label: "Sign out", hint: user.email, icon: LogOut, run: signOut },
+    ...(paletteCases?.cases || []).map((c) => ({ label: `${c.patient_ref} · ${c.id}`, hint: `Patient case${c.procedure ? ` · ${c.procedure}` : ""}`, icon: UserRound, run: () => navigate("/app/patients", { id: c.id }) })),
+    ...(paletteKits?.kits || []).slice(0, 200).map((k) => ({ label: `${k.id} · ${k.patient_ref}`, hint: `Kit · ${k.status.replace(/_/g, " ")}${k.hospital_name ? ` · ${k.hospital_name}` : ""}`, icon: ClipboardList, run: () => navigate("/app/kits", { id: k.id }) })),
   ];
   const searchBtn = (
     <button

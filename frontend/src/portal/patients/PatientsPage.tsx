@@ -31,7 +31,7 @@ import { BuildFrom3D, reconOf } from "./recon";
 export function PatientsPage({ params }: { params: URLSearchParams }) {
   const id = params.get("id");
   if (id) return <CaseWorkspace key={id} id={id} />;
-  return <PatientList startNew={params.get("new") === "1"} />;
+  return <PatientList key={params.get("new") || ""} startNew={params.get("new") === "1"} />;
 }
 
 function PatientList({ startNew }: { startNew?: boolean }) {
@@ -78,13 +78,13 @@ function PatientList({ startNew }: { startNew?: boolean }) {
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
             <input className="input h-9 w-full pl-8" placeholder="Search by ID, patient, procedure…" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
-          <select className="input h-9 w-36" value={joint} onChange={(e) => setJoint(e.target.value)} aria-label="Joint">
+          <select className="input h-9 w-36 py-0" value={joint} onChange={(e) => setJoint(e.target.value)} aria-label="Joint">
             <option value="">All joints</option>
             <option value="hip">Hip</option>
             <option value="knee">Knee</option>
             <option value="unknown">Not set</option>
           </select>
-          <select className="input h-9 w-40" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
+          <select className="input h-9 w-40 py-0" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
             <option value="">All stages</option>
             {Object.entries(STATUS_LABEL).map(([k, v]) => (
               <option key={k} value={k}>
@@ -429,10 +429,11 @@ function CaseWorkspace({ id }: { id: string }) {
               <button
                 key={s.key}
                 disabled={!reachable}
+                title={reachable ? undefined : `Finish "${STEPS[i - 1].label}" first`}
                 onClick={() => setStep(s.key)}
                 className={cx(
                   "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-medium transition",
-                  step === s.key ? "bg-[#1E40AF] text-white" : reachable ? "text-ink-secondary hover:bg-[#F1F4FA]" : "cursor-not-allowed text-ink-muted/50",
+                  step === s.key ? "bg-[#1E40AF] text-white" : reachable ? "text-ink-secondary hover:bg-[#F1F4FA]" : "cursor-not-allowed text-ink-muted opacity-50",
                 )}
               >
                 {done[s.key] && step !== s.key ? <CheckCircle2 className="h-3.5 w-3.5 text-success" /> : <span className="font-mono text-[11px] opacity-70">{i + 1}</span>}
@@ -835,7 +836,7 @@ export function XrayStep({ c, save, onCase, pending, onNext }: { c: PatientCase;
               <Loader2 className="h-3 w-3 animate-spin" /> Checking what this film shows…
             </span>
           ) : det[v] === "off" ? (
-            <span className="text-ink-muted">Automatic film check not available (model service not running).</span>
+            <span className="text-ink-muted">Automatic film check not available right now. Check the films by eye.</span>
           ) : (
             (() => {
               const d = det[v] as Det;

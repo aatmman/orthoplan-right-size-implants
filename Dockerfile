@@ -20,7 +20,6 @@ RUN cd backend && npm ci --omit=dev
 COPY core ./core
 COPY data ./data
 COPY backend/src ./backend/src
-COPY backend/schema.postgres.sql ./backend/
 COPY deploy/start.sh ./deploy/start.sh
 
 ENV NODE_ENV=production \

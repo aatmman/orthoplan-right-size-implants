@@ -6,6 +6,7 @@ import { DemoNote, fmtPct, Loading, PageHeader, Panel, Pill, Stat, StatusBadge, 
 import { needsAction, SurgeryCell, type Kit } from "./Kits";
 import type { PatientCase } from "../patients/data";
 import { STATUS_LABEL } from "../patients/data";
+import { sizeNo } from "../../utils/sizes";
 
 export interface Analytics {
   kits_total: number;
@@ -84,14 +85,14 @@ export function DashboardPage() {
           <>
             <Stat icon={Gauge} label="Kit utilisation" value={fmtPct(a.utilisation_pct)} hint={`${a.units_used} of ${a.units_shipped} units shipped were implanted`} />
             <Stat icon={Leaf} label="Units not shipped vs full trays" value={a.units_avoided.toLocaleString("en-IN")} hint={`${a.kits_completed} completed cases`} tone="good" />
-            <Stat icon={Boxes} label="Field stock" value={a.inventory_units} hint={`${a.inventory_in_stock} in distributor stock`} />
+            <Stat icon={Boxes} label="Field stock" value={Math.max(0, a.inventory_units - a.units_used - a.missing_units)} hint={`${a.inventory_in_stock} on distributor shelves, the rest in kits or on hold`} />
             <Stat icon={Target} label="Size prediction within ±1" value={fmtPct(a.prediction_within1_pct)} hint={`exact: ${fmtPct(a.prediction_exact_pct)}`} />
           </>
         ) : (
           <>
             <Stat icon={ClipboardCheck} label={role === "surgeon" ? "Kits needing your input" : "Waiting on you"} value={mine.length} tone={mine.length ? "warn" : "default"} onClick={() => navigate("/app/kits")} />
             <Stat icon={AlertTriangle} label="Surgeries in 48 h, kit not on site" value={atRisk.length} tone={atRisk.length ? "bad" : "good"} />
-            <Stat icon={Clock} label="On-time arrivals" value={fmtPct(a.on_time_pct)} hint={`${a.late_kits} of ${a.kits_received} arrived < ${a.late_threshold_hours} h before surgery`} />
+            <Stat icon={Clock} label="On-time arrivals" value={fmtPct(a.on_time_pct)} hint={`${a.late_kits} of ${a.kits_received} kits were late (arrived < ${a.late_threshold_hours} h before surgery)`} />
             <Stat icon={PackageCheck} label="Re-sterilisations avoided" value={a.resterilisations_avoided.toLocaleString("en-IN")} hint="vs shipping full 9-size SIGNATURE trays" tone="good" />
           </>
         )}
@@ -150,7 +151,7 @@ export function DashboardPage() {
                   <SurgeryCell kit={x} />
                 </Td>
                 <Td>{role === "distributor_ops" || role === "manufacturer_ops" ? x.hospital_name : x.patient_ref}</Td>
-                <Td mono>{x.sizes.join(" · ")}</Td>
+                <Td mono>{x.sizes.map(sizeNo).join(" · ")}</Td>
                 <Td>
                   <div className="flex gap-1.5">
                     <StatusBadge status={x.status} />

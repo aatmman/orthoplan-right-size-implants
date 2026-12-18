@@ -2,7 +2,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 
-const DATA_DIR = path.resolve(process.cwd(), "..", "data");
+const DATA_DIR = process.env.DATA_DIR || path.resolve(process.cwd(), "..", "data");
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const DB_PATH = path.join(DATA_DIR, "tracking.db");
 

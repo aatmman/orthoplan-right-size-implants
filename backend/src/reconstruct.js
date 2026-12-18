@@ -5,6 +5,7 @@
 // Both films are always required: one X-ray cannot give a 3D shape.
 import { db, httpError } from "./platformDb.js";
 import { getPatientCase } from "./patientCases.js";
+import { runtime } from "./supabaseSync.js";
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS case_files (
@@ -12,8 +13,9 @@ CREATE TABLE IF NOT EXISTS case_files (
   PRIMARY KEY (case_id, name));
 `);
 
-const SPACE_URL = () => (process.env.MODEL_SERVICE_URL || process.env.HF_SPACE_URL || "").replace(/\/+$/, "");
-const SPACE_KEY = () => process.env.MODEL_SERVICE_KEY || process.env.HF_SPACE_KEY || "";
+// Model service address: MODEL_SERVICE_URL/KEY if set (local run), else the address the Mac published in Supabase.
+const SPACE_URL = () => (process.env.MODEL_SERVICE_URL || process.env.HF_SPACE_URL || runtime.modelUrl || "").replace(/\/+$/, "");
+const SPACE_KEY = () => (process.env.MODEL_SERVICE_URL || process.env.HF_SPACE_URL ? process.env.MODEL_SERVICE_KEY || process.env.HF_SPACE_KEY || "" : runtime.modelKey);
 const now = () => new Date().toISOString();
 const jobs = new Map(); // case id -> { state, step, started_at, error }
 

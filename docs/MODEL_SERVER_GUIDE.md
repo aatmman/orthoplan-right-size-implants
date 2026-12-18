@@ -1,3 +1,5 @@
+> **Not used now.** The models run on the Mac instead (see DEPLOY_GUIDE.md, Step 3). This Oracle guide is kept for later.
+
 # Put the X-ray → 3D models online (Oracle Cloud free server)
 
 This puts our femur, pelvis and knee models on your free Oracle Cloud server and connects the live app to it.

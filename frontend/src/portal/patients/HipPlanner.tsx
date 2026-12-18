@@ -508,7 +508,7 @@ export function HipPlanner({ c, save, onNext, readOnly, nextLabel }: { c: Patien
           {value === pk.id ? <span className="rounded-full bg-[#F1F5FF] px-2 py-0.5 text-[10.5px] font-semibold text-[#1E40AF]">Assistant pick</span> : <button className="text-[11px] font-medium text-[#1E40AF] hover:underline" onClick={() => set(pk.id)}>Use assistant pick</button>}
         </div>
         <select
-          className="input h-9 w-full text-[13px]"
+          className="input h-9 w-full py-0 text-[13px]"
           value={value}
           onChange={(e) => {
             set(e.target.value);

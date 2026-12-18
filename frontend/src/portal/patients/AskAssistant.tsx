@@ -2,6 +2,18 @@ import React, { useState } from "react";
 import { Loader2, Send, Sparkles } from "lucide-react";
 import { runCopilotApi } from "../../apiClient";
 
+/** Plain text for the small chat box: drop markdown marks and internal prompt words. */
+const tidy = (t: string) =>
+  t
+    .replace(/\*\*/g, "")
+    .replace(/^#{1,6}\s*/gm, "")
+    .replace(/^>\s?/gm, "")
+    .replace(/^(\s*)\*\s+/gm, "$1• ")
+    .replace(/`([^`]*)`/g, "$1")
+    .replace(/LIVE WORKSTATION STATE SNAPSHOT/gi, "current plan")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
 /** Small "ask the assistant" box. Sends the question with the case's current numbers as context. */
 export function AskAssistant({ context, suggestions }: { context: Record<string, unknown>; suggestions: string[] }) {
   const [q, setQ] = useState("");
@@ -39,7 +51,7 @@ export function AskAssistant({ context, suggestions }: { context: Record<string,
         )}
         {log.map((m, i) => (
           <div key={i} className={m.role === "user" ? "ml-6 rounded-lg bg-[#1E40AF] px-2.5 py-1.5 text-white" : "mr-2 whitespace-pre-wrap rounded-lg bg-[#F4F6FA] px-2.5 py-1.5 text-ink"}>
-            {m.content.replace(/\*\*/g, "")}
+            {tidy(m.content)}
             {m.model && <div className="mt-1 text-[10px] text-ink-muted">{m.model}</div>}
           </div>
         ))}

@@ -243,7 +243,7 @@ export function Bars({ data, height = 160, unit = "", compare }: { data: { label
           const H = height / 4;
           const c = compare?.[i];
           return (
-            <g key={d.label}>
+            <g key={`${i}-${d.label}`}>
               {c !== undefined && <rect x={i * w + w * 0.15} y={H - (c / max) * H} width={w * 0.7} height={(c / max) * H} fill="#E4E7EC" />}
               <rect x={i * w + w * 0.25} y={H - (d.value / max) * H} width={w * 0.5} height={(d.value / max) * H} fill="var(--color-primary)" rx={0.4}>
                 <title>{`${d.label}: ${d.value}${unit}`}</title>
@@ -253,8 +253,8 @@ export function Bars({ data, height = 160, unit = "", compare }: { data: { label
         })}
       </svg>
       <div className="mt-1 flex text-[10px] text-ink-muted">
-        {data.map((d) => (
-          <div key={d.label} className="truncate text-center" style={{ width: `${w}%` }}>
+        {data.map((d, i) => (
+          <div key={`${i}-${d.label}`} className="truncate text-center" style={{ width: `${w}%` }}>
             {d.label}
           </div>
         ))}
