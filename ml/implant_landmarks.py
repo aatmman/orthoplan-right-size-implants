@@ -163,20 +163,28 @@ def femur_hip(case="clinical_xray_biplanar_femur", base=None):
     h = (V - S) @ u
     hH = (H - S) @ u
     band = V[(h < hH - 30) & (h > hH - 90)]
-    rad = band - on_axis(band)
-    best = None
-    for sgn in (1, -1):
-        sc = rad @ (0.75 * med + 0.65 * sgn * post)
-        i = sc.argmax()
-        if best is None or sc[i] > best[0]:
-            best = (sc[i], band[i], sgn)
-    lt = best[1]
+    if len(band) < 30:  # short or misshapen femur (e.g. head marks too big): search wider before giving up
+        band = V[(h < hH - 15) & (h > hH - 120)]
+    found = len(band) >= 10
+    if found:
+        rad = band - on_axis(band)
+        best = None
+        for sgn in (1, -1):
+            sc = rad @ (0.75 * med + 0.65 * sgn * post)
+            i = sc.argmax()
+            if best is None or sc[i] > best[0]:
+                best = (sc[i], band[i], sgn)
+        lt = best[1]
+    else:  # no bone there: typical adult position (about 45 mm below the head centre, 15 mm medial), flagged in the label
+        lt = on_axis((H - 45 * u)[None])[0] + 15 * med
     return case, {
+        "lesser_trochanter_found": bool(found),
         "lesser_trochanter": r(lt),
         "lt_below_head_centre_mm": round(float(hH - (lt - S) @ u), 1),
         "shaft_up": r(u, 4), "medial": r(med, 4),
         "native_offset_mm": round(float(np.linalg.norm(nh - (nh @ u) * u)), 1),
-        "label": "approximate, demo-grade: read off the 3D reconstruction",
+        "label": "approximate, demo-grade: read off the 3D reconstruction" if found else
+                 "approximate, demo-grade: the 3D femur has no bone where the lesser trochanter should be, so a typical position is used. Check the head marks and rebuild.",
     }
 
 

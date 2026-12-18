@@ -223,6 +223,8 @@ def _femur(ap_path, lat_path, mk, side, case_id, s_ap, s_lat, out):
     meta["plausibility_warnings"] = [
         f"{label} {m.get(k):.1f} mm is outside the usual adult range ({lo}-{hi} mm); check the head marks and use films centred on the hip."
         for k, lo, hi, label in checks if isinstance(m.get(k), (int, float)) and not lo <= m[k] <= hi]
+    if not meta["auto_align"].get("lesser_trochanter_found", True):
+        meta["plausibility_warnings"].append("The 3D femur has almost no shaft below the head, so the neck-cut level is a typical value, not measured. Check the head marks and rebuild.")
     return {"kind": "femur", "case_id": case_id, "meta": meta, "files": _files(out, [f"{case_id}.stl"])}
 
 

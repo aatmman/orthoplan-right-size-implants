@@ -201,6 +201,15 @@ export function BuildFrom3D({ c, ap, lat, saveFilms, onCase, onDone }: { c: Pati
   const { api } = useSession();
   const joint = c.anatomy === "knee" ? "knee" : "hip";
   const [marks, setMarks] = useState<Record<string, any>>({});
+  // Film widths (pixels), to warn when a head circle is far bigger than a femoral head can be.
+  const [filmW, setFilmW] = useState<{ ap?: number; lat?: number }>({});
+  useEffect(() => {
+    for (const [k, im] of [["ap", ap], ["lat", lat]] as const) {
+      const i = new Image();
+      i.onload = () => setFilmW((w) => ({ ...w, [k]: i.naturalWidth }));
+      i.src = im.dataUrl;
+    }
+  }, [ap.dataUrl, lat.dataUrl]);
   const [pending, setPending] = useState<Pt | null>(null); // circle centre waiting for its edge click
   const [side, setSide] = useState<"left" | "right">(c.side === "right" ? "right" : "left");
   // Films that show only one hip (most femur / hip films): 2 marks, femur only. A full pelvis film: 3 marks, femur + pelvis.
@@ -347,6 +356,15 @@ export function BuildFrom3D({ c, ap, lat, saveFilms, onCase, onDone }: { c: Pati
       <div className="mb-3 rounded-lg bg-[#F7F9FD] px-3 py-2 text-[12.5px] text-ink">
         {active ? (pending ? "Now click the edge of the same head." : active.hint) : "All marks placed. Check them on the films, then build."}
       </div>
+      {(() => {
+        // A femoral head is ~45-55 mm across: about 7-12% of a hip or pelvis film's width as a radius. Over 16% is not a head.
+        const big = steps.filter((st) => st.kind === "circle" && marks[st.key]?.length === 3 && filmW[st.film] && marks[st.key][2] > 0.16 * (filmW[st.film] as number));
+        return big.length ? (
+          <div className="mb-3 rounded-lg border border-[#F5C26B] bg-[#FFF8EB] px-3 py-2 text-[12.5px] text-[#8A5300]">
+            {big.map((st) => st.label).join(", ")}: the circle looks too big. It should hug only the round femoral head (the ball), not the whole hip. Press Undo and mark it again; a circle this size usually gives a wrong 3D femur.
+          </div>
+        ) : null;
+      })()}
 
       <div className="grid gap-3 md:grid-cols-2">
         <div>
