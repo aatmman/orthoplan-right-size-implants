@@ -77,7 +77,7 @@ function StudyList({ startNew }: { startNew?: boolean }) {
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-[11px] text-ink-muted">{c.id}</span>
                   <span className={cx("rounded-full px-2 py-0.5 text-[11px] font-medium", c.status === "planned" ? "bg-[#ECF8F1] text-[#1F7A4D]" : "bg-[#F1F5FF] text-[#1E40AF]")}>
-                    {c.status === "planned" ? "Implant fitted" : c.has_ap && c.has_lat ? "X-rays added" : "Needs X-rays"}
+                    {c.status === "planned" ? "Implant fitted" : (c as any).scan_modality ? `3D from ${String((c as any).scan_modality).toUpperCase()}` : c.has_ap && c.has_lat ? "X-rays added" : "Needs X-rays"}
                   </span>
                 </div>
                 <div className="mt-1.5 font-display text-base font-semibold text-ink">{c.patient_ref}</div>
@@ -191,7 +191,7 @@ function StudyWorkspace({ id }: { id: string }) {
     api<{ case: PatientCase }>(`/patients/${id}`)
       .then((r) => {
         setC(r.case);
-        setStep(r.case.status === "planned" || r.case.status === "kit_requested" ? "plan" : r.case.imaging.ap && r.case.imaging.lat && r.case.anatomy !== "unknown" ? "plan" : "xrays");
+        setStep(r.case.status === "planned" || r.case.status === "kit_requested" ? "plan" : (r.case.imaging.ap && r.case.imaging.lat) || (r.case.imaging as any).recon?.scan_modality ? (r.case.anatomy !== "unknown" ? "plan" : "xrays") : "xrays");
       })
       .catch((e) => setErr(e.message));
   }, [api, id]);
@@ -203,7 +203,7 @@ function StudyWorkspace({ id }: { id: string }) {
   if (err) return <ErrorNote>{err}</ErrorNote>;
   if (!c) return <Loading />;
   const done: Record<StepKey, boolean> = {
-    xrays: !!(c.imaging.ap && c.imaging.lat) && c.anatomy !== "unknown",
+    xrays: (!!(c.imaging.ap && c.imaging.lat) || !!(c.imaging as any).recon?.scan_modality) && c.anatomy !== "unknown", // a CT/MRI study has no films
     plan: !!(c.plan?.hip || c.plan?.knee),
     report: false,
   };
@@ -331,10 +331,10 @@ function StudyReport({ c, onBack, onConvert }: { c: PatientCase; onBack: () => v
     joint: c.anatomy,
     side: c.side,
     made_at: new Date().toISOString(),
-    bone_source: usedDemo ? "demo reconstruction (this study's own 3D was not built)" : `built from this study's front + side X-rays (${recon?.source || "model service"})`,
+    bone_source: usedDemo ? "demo reconstruction (this study's own 3D was not built)" : (recon as any)?.scan_modality ? `built from this study's ${String((recon as any).scan_modality).toUpperCase()} scan (${recon?.source})` : `built from this study's front + side X-rays (${recon?.source || "model service"})`,
     bone_measurements: Object.fromEntries(parts.map((p) => [p, meas(p)])),
     chosen_implant: plan || null,
-    notice: "3D from two X-rays (front + side). One X-ray cannot give a 3D shape. Implant widths partly estimated (not published by the maker).",
+    notice: (recon as any)?.scan_modality ? "3D from a CT/MRI scan. Implant widths partly estimated (not published by the maker)." : "3D from two X-rays (front + side). One X-ray cannot give a 3D shape. Implant widths partly estimated (not published by the maker).",
     disclaimer: NOTE,
   };
   const rows: [string, string][] = [];

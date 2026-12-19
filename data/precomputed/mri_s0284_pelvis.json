@@ -1,0 +1,127 @@
+{
+  "schema_version": "1.0",
+  "modality": "mri",
+  "source_views": [
+    "3D scan"
+  ],
+  "model_name": "TotalSegmentator (total_mr)",
+  "units": "mm",
+  "coordinate_frame": "RAS (x=Right, y=Anterior, z=Superior), z=0 at the most inferior vertex",
+  "is_synthetic": false,
+  "fallback_mode": false,
+  "side": "left",
+  "labels": [
+    "approximate, demo-grade",
+    "Decision-support prototype, not for clinical use"
+  ],
+  "reconstruction_qa": {
+    "segmentation": "TotalSegmentator (total_mr)",
+    "segmentation_seconds": 51.4,
+    "voxel_mm": [
+      1.19,
+      1.19,
+      3.0
+    ],
+    "femur_dice_vs_hand_masks": 0.965,
+    "pelvis_dice_vs_hand_masks": 0.9428
+  },
+  "notes": "Approximate, demo-grade. Decision-support prototype, not for clinical use. 3D bones segmented from a MRI scan; no X-ray step.",
+  "anatomy": "pelvis",
+  "case_id": "mri_s0284_pelvis",
+  "extents_mm": [
+    270.9,
+    138.0,
+    208.7
+  ],
+  "watertight": true,
+  "faces": 120000,
+  "sha256": "9e1151030eff9b9b2f9d3d292d7b00aee46e9a055f59aedc1a00c750fdf923ce",
+  "auto_align": {
+    "right": {
+      "socket_centre": [
+        77.5,
+        15.0,
+        60.0
+      ],
+      "nearest_wall_mm": 20.5,
+      "medial_wall_coverage": 0.75,
+      "screw_paths": [
+        {
+          "name": "upper-back A",
+          "dir": [
+            -0.251,
+            -0.351,
+            0.902
+          ],
+          "bone_profile": "00000000000000000000000111111111111111111111111111111111111111111111111111111111111111111111111",
+          "step_mm": 1
+        },
+        {
+          "name": "upper-back B",
+          "dir": [
+            -0.201,
+            -0.624,
+            0.755
+          ],
+          "bone_profile": "00000000000000000000000111111111111111111111111000000000000000000000000000000000000000000000000",
+          "step_mm": 1
+        },
+        {
+          "name": "upper",
+          "dir": [
+            -0.301,
+            -0.05,
+            0.952
+          ],
+          "bone_profile": "00000000000000000000001111111111111111111111111111110000000000000000000000000000000000000000000",
+          "step_mm": 1
+        }
+      ]
+    },
+    "left": {
+      "socket_centre": [
+        -75.0,
+        10.0,
+        65.0
+      ],
+      "nearest_wall_mm": 15.4,
+      "medial_wall_coverage": 0.83,
+      "screw_paths": [
+        {
+          "name": "upper-back A",
+          "dir": [
+            0.251,
+            -0.351,
+            0.902
+          ],
+          "bone_profile": "00000000000000000111111111111111111111111111111111111111111111111111111111111111111111111111100",
+          "step_mm": 1
+        },
+        {
+          "name": "upper-back B",
+          "dir": [
+            0.201,
+            -0.624,
+            0.755
+          ],
+          "bone_profile": "00000000000000000001111111111111111111111111111000000000000000000000000000000000000000000000000",
+          "step_mm": 1
+        },
+        {
+          "name": "upper",
+          "dir": [
+            0.301,
+            -0.05,
+            0.952
+          ],
+          "bone_profile": "00000000000000000011111111111111111111111111111111100000000000000000000000000000000000000000000",
+          "step_mm": 1
+        }
+      ]
+    },
+    "label": "approximate, demo-grade: socket centre = the point beside the pelvis whose medial side is most fully walled in by bone (sphere search on the 3D pelvis); check on the AP pelvis X-ray",
+    "inter_socket_distance_mm": 152.7
+  },
+  "source_dataset": "TotalSegmentator MRI dataset v2.0.0 (Zenodo 14710732), subject s0284 (its test split). Licence CC BY-NC-SA 2.0: non-commercial use only.",
+  "accuracy_note": "Dice is against the dataset's own bone outlines for this scan. Those outlines were made with model help and then corrected by hand, so this score is on the kind side. One scan only; a second test scan (s0398) failed: no left femur was found."
+}

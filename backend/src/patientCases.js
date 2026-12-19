@@ -39,7 +39,7 @@ export function listPatientCases(user, kind = "patient") {
   guard(user);
   const k = KINDS.includes(kind) ? kind : "patient";
   return db.prepare(`SELECT * FROM patient_cases WHERE org_id = ? AND COALESCE(kind, 'patient') = ? ORDER BY updated_at DESC LIMIT 200`).all(user.org_id, k)
-    .map(row).map(({ history_text, imaging, ...r }) => ({ ...r, has_ap: !!imaging.ap, has_lat: !!imaging.lat }));
+    .map(row).map(({ history_text, imaging, ...r }) => ({ ...r, has_ap: !!imaging.ap, has_lat: !!imaging.lat, scan_modality: imaging.recon?.scan_modality || null }));
 }
 
 export function getPatientCase(user, id) {

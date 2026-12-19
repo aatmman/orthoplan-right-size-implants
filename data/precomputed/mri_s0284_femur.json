@@ -1,0 +1,102 @@
+{
+  "schema_version": "1.0",
+  "modality": "mri",
+  "source_views": [
+    "3D scan"
+  ],
+  "model_name": "TotalSegmentator (total_mr)",
+  "units": "mm",
+  "coordinate_frame": "RAS (x=Right, y=Anterior, z=Superior), z=0 at the most inferior vertex",
+  "is_synthetic": false,
+  "fallback_mode": false,
+  "side": "left",
+  "labels": [
+    "approximate, demo-grade",
+    "Decision-support prototype, not for clinical use"
+  ],
+  "reconstruction_qa": {
+    "segmentation": "TotalSegmentator (total_mr)",
+    "segmentation_seconds": 51.4,
+    "voxel_mm": [
+      1.19,
+      1.19,
+      3.0
+    ],
+    "femur_dice_vs_hand_masks": 0.965,
+    "pelvis_dice_vs_hand_masks": 0.9428
+  },
+  "notes": "Approximate, demo-grade. Decision-support prototype, not for clinical use. 3D bones segmented from a MRI scan; no X-ray step.",
+  "anatomy": "hip_femur",
+  "case_id": "mri_s0284_femur",
+  "extents_mm": [
+    79.7,
+    73.8,
+    121.0
+  ],
+  "watertight": true,
+  "faces": 55280,
+  "sha256": "23a604ce76ca9156baa8a9f228dd2d93bdf675df657e1adb389b81d967a8fbf7",
+  "measurements": {
+    "head_diameter_mm": 47.9,
+    "neck_shaft_angle_deg": 132.29,
+    "canal_width_mm": 24.41,
+    "cortical_outer_diameter_mm": 44.38,
+    "sphere_fit_rmse_mm": 0.781,
+    "head_center": [
+      17.675,
+      14.772,
+      97.646
+    ],
+    "shaft_axis_start": [
+      23.512,
+      15.683,
+      122.687
+    ],
+    "shaft_axis_end": [
+      -13.203,
+      -8.873,
+      40.197
+    ],
+    "neck_junction": [
+      15.267,
+      10.168,
+      104.162
+    ],
+    "quality": {
+      "vertex_count": 27642,
+      "face_count": 55280,
+      "components_found": 1,
+      "unit_scaled_from_meters": false,
+      "is_watertight": true,
+      "sha256": "6ffd96509614c65335a2668972fd8e54171468013bceee437a973b46972d5a16"
+    },
+    "label": "approximate, demo-grade",
+    "canal_measured_directly": false,
+    "neck_shaft_angle_confidence": "low_short_shaft",
+    "nsa_shaft_length_mm": 9.0
+  },
+  "auto_align": {
+    "lesser_trochanter_found": true,
+    "lesser_trochanter": [
+      24.0,
+      36.3,
+      105.5
+    ],
+    "lt_below_head_centre_mm": 15.1,
+    "shaft_up": [
+      -0.3924,
+      -0.2624,
+      -0.8816
+    ],
+    "medial": [
+      0.5076,
+      0.7375,
+      -0.4455
+    ],
+    "native_offset_mm": 7.5,
+    "label": "approximate, demo-grade: read off the 3D reconstruction"
+  },
+  "source_dataset": "TotalSegmentator MRI dataset v2.0.0 (Zenodo 14710732), subject s0284 (its test split). Licence CC BY-NC-SA 2.0: non-commercial use only.",
+  "accuracy_note": "Dice is against the dataset's own bone outlines for this scan. Those outlines were made with model help and then corrected by hand, so this score is on the kind side. One scan only; a second test scan (s0398) failed: no left femur was found.",
+  "anatomy_note": "The scan stops about 12 cm below the top of the femur. Head size and neck angle are usable; canal width is read near the top of the shaft and the stem length cannot be checked. Use a scan that shows more thigh for stem planning."
+}

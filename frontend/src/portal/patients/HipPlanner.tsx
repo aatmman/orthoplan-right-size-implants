@@ -31,6 +31,9 @@ export function HipPlanner({ c, save, onNext, readOnly, nextLabel }: { c: Patien
   const recon = reconOf(c);
   const own = { femur: recon?.femur?.meta || null, pelvis: recon?.pelvis?.meta || null };
   const oneHip = !!own.femur && !own.pelvis; // built from films that show one hip: no patient pelvis
+  // 3D bones read from a CT or MRI scan (ml/scan_to_3d.py) instead of two X-rays
+  const scan: string | null = (recon as any)?.scan_modality ? String((recon as any).scan_modality).toUpperCase() : null;
+  const builtFrom = scan ? `this patient's ${scan} scan` : "this patient's front + side X-rays";
   const ownUrls = useCaseFileUrls(c.id, [...(recon?.femur?.files || []), ...(recon?.pelvis?.files || [])]);
   const [stemCsv, setStemCsv] = useState<Record<string, string>[]>([]);
   const [cupCsv, setCupCsv] = useState<Record<string, string>[]>([]);
@@ -307,15 +310,15 @@ export function HipPlanner({ c, save, onNext, readOnly, nextLabel }: { c: Patien
     const m = femur.measurements;
     const mineF = !!own.femur, mineP = !!own.pelvis;
     return {
-      femur: { id: "femur", view: "femur", preset: "ap", title: "Femur — 3D from two X-rays", lines: [mineF ? "Built from this patient's front + side X-rays." : "Demo femur built from real hip films (front + side).", `Head ${m.head_diameter_mm.toFixed(1)} mm, canal ${m.canal_width_mm.toFixed(1)} mm (measured on the 3D bone).`, "Femur model: 92.95% Dice on simulated test films (4-model ensemble). Real films are not scored yet.", "Turn on Fit map (Tools → Layers) to see the bone left around the stem."] },
+      femur: { id: "femur", view: "femur", preset: "ap", title: scan ? `Femur — 3D from ${scan} scan` : "Femur — 3D from two X-rays", lines: [mineF ? `Built from ${builtFrom}.` : "Demo femur built from real hip films (front + side).", `Head ${m.head_diameter_mm.toFixed(1)} mm, canal ${m.canal_width_mm.toFixed(1)} mm (measured on the 3D bone).`, scan ? `Bone found by TotalSegmentator: ${femur.reconstruction_qa?.femur_dice_vs_hand_masks ?? "?"} Dice vs the scan's hand outlines.${femur.anatomy_note ? " " + femur.anatomy_note : ""}` : "Femur model: 92.95% Dice on simulated test films (4-model ensemble). Real films are not scored yet.", "Turn on Fit map (Tools → Layers) to see the bone left around the stem."] },
       stem: { id: "stem", view: "femur", preset: "ap", title: `${SF.name} stem · size ${stem}`, lines: [`${SF.materialText}, ${SF.fixation}.`, `Length ${g.st.length} mm, offset ${g.st.offset} mm (brochure); width about ${g.st.width.toFixed(0)} mm (estimate).`, `Canal fill about ${g.fill.toFixed(0)}% of a ${m.canal_width_mm.toFixed(1)} mm canal.`, "Size is picked by canal width; the kit carries one size each side."] },
       head: { id: "head", view: "femur", preset: "iso", title: `${HF.name} head · ${head} mm`, lines: [`Neck length ${g.nAdj >= 0 ? "+" : ""}${g.nAdj} mm (chosen to restore offset).`, `Leg length ${g.legLength >= 0 ? "+" : ""}${g.legLength.toFixed(1)} mm, offset ${g.offsetChange >= 0 ? "+" : ""}${g.offsetChange.toFixed(1)} mm vs the native hip.`, "The blue wire ball (Layers → Native head) is the patient's own head for comparison."] },
       neckcut: { id: "neckcut", view: "femur", preset: "ap", title: "Neck cut", lines: [`${g.cutAboveLT.toFixed(1)} mm above the top of the lesser trochanter.`, "About 45° to the shaft, square to the stem's neck.", "Purple on the fit map = bone removed by this cut."] },
-      pelvis: { id: "pelvis", view: "pelvis", preset: "ap", title: "Pelvis — 3D from two X-rays", lines: [mineP ? "Built from this patient's front + side X-rays." : oneHip ? "This patient's films show one hip only, so no pelvis was built. This is the demo pelvis, for showing the cup only." : `Demo pelvis: ${pelvis.input_note}.`, `Pelvis model: ${pelvis.accuracy_reference.simulated_films_translator_ensemble_dice_pct}% Dice on 40 simulated test films.`, "Fit map: purple = bone reamed away; colours behind the cup = bone left."] },
+      pelvis: { id: "pelvis", view: "pelvis", preset: "ap", title: scan ? `Pelvis — 3D from ${scan} scan` : "Pelvis — 3D from two X-rays", lines: [mineP ? `Built from ${builtFrom}.` : oneHip ? "This patient's films show one hip only, so no pelvis was built. This is the demo pelvis, for showing the cup only." : `Demo pelvis: ${pelvis.input_note}.`, scan ? `Bone found by TotalSegmentator: ${pelvis.reconstruction_qa?.pelvis_dice_vs_hand_masks ?? "?"} Dice vs the scan's hand outlines.` : `Pelvis model: ${pelvis.accuracy_reference?.simulated_films_translator_ensemble_dice_pct ?? "?"}% Dice on 40 simulated test films.`, "Fit map: purple = bone reamed away; colours behind the cup = bone left."] },
       cup: { id: "cup", view: "pelvis", preset: "ap", title: `${CF.name} cup · ${cup} mm`, lines: [`${CF.materialText}, ${CF.fixation}.`, `Tilt ${al.incl}°, forward ${al.antev}° (safe zone 40 ± 10° / 15 ± 10°).`, `Ream to ${CF.fixation === "cemented" ? cup + 2 : cup - 1} mm.`, `Size from head ${m.head_diameter_mm.toFixed(1)} mm + ${SOCKET_ALLOWANCE_MM} mm — an estimate; confirm on the AP X-ray.`] },
       ...(g.screws.some((x) => x.len) ? { screws: { id: "screws", view: "pelvis", preset: "lat", title: "Cup screws", lines: [...g.screws.filter((x) => x.len).map((x) => `${x.name}: ${x.len} mm, 6.5 mm cancellous (bone along the path ≈ ${x.bone} mm).`), "Only in the back-upper quarter of the cup (safe zone)."] } } : {}),
     };
-  }, [g, femur, pelvis, SF, CF, HF, stem, cup, head, al]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [g, femur, pelvis, SF, CF, HF, stem, cup, head, al, scan]); // eslint-disable-line react-hooks/exhaustive-deps
   const tourSteps = useMemo(() => ["femur", "stem", "head", "neckcut", "pelvis", "cup", "screws"].map((k) => partInfo[k]).filter(Boolean), [partInfo]);
   const tour = useTour(tourSteps, (p) => {
     if (p.view) setView(p.view as "femur" | "pelvis");
@@ -349,6 +352,8 @@ export function HipPlanner({ c, save, onNext, readOnly, nextLabel }: { c: Patien
   const m = femur.measurements;
   const notes: { tone: "good" | "warn" | "bad"; text: string }[] = [];
   (femur.plausibility_warnings || []).forEach((t: string) => notes.push({ tone: "bad", text: `3D check: ${t}` }));
+  const femurLen = Math.max(...((femur.extents_mm as number[]) || [999]));
+  if (scan && femurLen < 150) notes.push({ tone: "bad", text: `This 3D femur is only ${femurLen.toFixed(0)} mm long (the scan stops high on the thigh). Stem size and position cannot be checked on it; use the head size and the cup only.` });
   if (SF.fixation === "cemented") notes.push({ tone: g.st.width <= m.canal_width_mm - 3.5 ? "good" : "warn", text: `Cemented stem ${stem}: about ${g.st.width.toFixed(0)} mm wide in a ${m.canal_width_mm.toFixed(1)} mm canal → ~${((m.canal_width_mm - g.st.width) / 2).toFixed(1)} mm cement each side (aim ≥ 2 mm).` });
   else notes.push({ tone: g.fill >= 80 ? "good" : "warn", text: `Stem ${stem}: about ${g.st.width.toFixed(0)} mm wide in a ${m.canal_width_mm.toFixed(1)} mm canal (${g.fill.toFixed(0)}% fill; aim 80–95% for press-fit). Widths per size are estimates until Orthovasive shares them.` });
   notes.push({ tone: Math.abs(g.legLength) <= 3 ? "good" : "warn", text: `Leg length ${g.legLength >= 0 ? "+" : ""}${g.legLength.toFixed(1)} mm, offset ${g.offsetChange >= 0 ? "+" : ""}${g.offsetChange.toFixed(1)} mm vs the native hip (head neck ${g.nAdj >= 0 ? "+" : ""}${g.nAdj} mm).` });
@@ -568,7 +573,7 @@ export function HipPlanner({ c, save, onNext, readOnly, nextLabel }: { c: Patien
                 <span className="h-2.5 w-2.5 rounded-full ring-1 ring-black/10" style={{ background: MATERIALS[HF.material].color }} /> {HF.name} {head} mm
               </span>
               {layer.fit && <FitLegend removedLabel={view === "femur" ? "Removed by neck cut" : "Reamed away"} />}
-              <span className="ml-auto rounded-md border border-white bg-white/85 px-2 py-1 text-[11px] text-ink-muted shadow-sm">{isOwn ? "Built from this patient's front + side X-rays · approximate, demo-grade" : view === "pelvis" && oneHip ? "Demo pelvis · this patient's films show one hip only" : `Demo reconstruction · ${view === "femur" ? "real hip films (femur model)" : pelvis.input_note}`}</span>
+              <span className="ml-auto rounded-md border border-white bg-white/85 px-2 py-1 text-[11px] text-ink-muted shadow-sm">{isOwn ? `Built from ${builtFrom} · approximate, demo-grade` : view === "pelvis" && oneHip ? "Demo pelvis · this patient's films show one hip only" : `Demo reconstruction · ${view === "femur" ? "real hip films (femur model)" : pelvis.input_note}`}</span>
             </>
           }
         >
@@ -757,7 +762,7 @@ export function HipPlanner({ c, save, onNext, readOnly, nextLabel }: { c: Patien
                 ))}
               </tbody>
             </table>
-            <div className="px-3 pb-2 text-[10.5px] text-ink-muted">From the 3D models. Femur and pelvis are separate demo reconstructions (different people). Approximate, demo-grade.</div>
+            <div className="px-3 pb-2 text-[10.5px] text-ink-muted">From the 3D models. {own.femur && own.pelvis ? `Femur and pelvis both built from ${builtFrom}.` : own.femur ? "Femur from this patient; pelvis is a demo reconstruction (a different person)." : "Femur and pelvis are separate demo reconstructions (different people)."} Approximate, demo-grade.</div>
           </div>
 
           <div className="space-y-1.5">

@@ -48,6 +48,21 @@ notebooks/                        # Offline free GPU (Kaggle / Google Colab T4)
 
 ---
 
+## CT / MRI scan → 3D (local)
+
+Approximate, demo-grade. Decision-support prototype, not for clinical use.
+
+1. One-time: make the separate TotalSegmentator folder (keeps the X-ray models' packages untouched):
+   `python3.11 -m venv .venv-seg && .venv-seg/bin/pip install TotalSegmentator "timm==1.0.32"`
+2. Turn a scan into a 3D femur + pelvis (CT: about 8 min on CPU, MRI: about 1 min):
+   `.venv-ml/bin/python ml/scan_to_3d.py SCAN.nii.gz --modality mri --side left --case-id mri_s0284 --out data/precomputed`
+3. With the app running (`scripts/run_local.sh`), add it as a 3D templating study:
+   `.venv-ml/bin/python scripts/add_scan_study.py mri_s0284 --modality mri --side left --label DEMO-MRI-1`
+
+Tested on MRI s0284 from the TotalSegmentator MRI dataset (Zenodo 14710732, CC BY-NC-SA, non-commercial):
+Dice 0.965 femur / 0.943 pelvis against that scan's own bone outlines (made with model help, so a kind score).
+Hip MRIs usually stop about 12 cm down the thigh: good for head size and the cup, too short to check a stem.
+
 ## Quick Start (Python 3.11 + Node.js)
 
 ### 1. Setup & Unit Tests

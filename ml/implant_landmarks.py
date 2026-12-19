@@ -155,6 +155,8 @@ def femur_hip(case="clinical_xray_biplanar_femur", base=None):
     V = trimesh.load(Path(base or DIRS[0]) / f"{case}.stl").vertices
     H, S, E = (np.array(m[k]) for k in ("head_center", "shaft_axis_start", "shaft_axis_end"))
     u = (E - S) / np.linalg.norm(E - S)
+    if (H - S) @ u < 0:  # "up" must point from the shaft toward the head (a short femur can give a reversed axis)
+        u = -u
     on_axis = lambda P: S + np.outer((P - S) @ u, u)
     nh = H - on_axis(H[None])[0]
     med = nh - (nh @ u) * u

@@ -19,3 +19,4 @@ data/.jwt_secret
 ml/xray_inputs/
 logs/
 .model_service_key
+.venv-seg/
